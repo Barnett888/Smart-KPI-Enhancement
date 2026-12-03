@@ -99,3 +99,14 @@ The gallery uses the observed day-120 outcome **only after forecasting**, to ran
 | CatBoost | 5 / 128 | 0.4418 | 0.5789 | 0.5789 |
 
 The table uses incidents per 100 devices. CSV files store incidents per device. The [grid summary](reference/trees.csv), [validation scores by seed](reference/trees_by_seed.csv) and [2024 scores by seed](reference/trees_test.csv) are included for comparison. The gallery uses the original common-capacity fits. The pooled increment model estimates its pooling strength by moments on each training fold and has no tree-depth or iteration settings.
+
+## Zero-shot Chronos-2 at day 51
+
+From the repository root, run the following in a separate Python environment. The first run downloads the pinned public checkpoint. Inference runs locally on CPU.
+
+```bash
+python -m pip install "chronos-forecasting==2.3.2" pandas
+python experiments/chronos_day51.py
+```
+
+Each batch contributes only its own recorded IFIR through day 51 as input. The script requests 69 daily median forecasts and applies a running maximum starting at the last observation. It scores observed days through day 120, including observations from unfinished batches, and reports signed percentage error only where observed IFIR is positive.
