@@ -116,7 +116,7 @@ fig.subplots_adjust(
 legend(
     fig,
     [line(blue), line(green, "--")],
-    ["2021 cohort (complete)", "2025 cohort (incomplete)"],
+    ["2021 batch (complete)", "2025 batch (incomplete)"],
     1.01,
 )
 

@@ -140,7 +140,7 @@ def main():
         ax.grid(axis="x", alpha=0.16)
     axes[0].set_yticks(range(len(models)), ["Pooled increments", *models[1:]])
     axes[0].invert_yaxis()
-    fig.supxlabel("Per-batch path MAE (incidents per 100 devices)")
+    fig.supxlabel("Daily MAE per batch (incidents per 100 devices)")
     fig.legend(
         handles=[
             Line2D([], [], marker=m, linestyle="none", color=c, label=l)
