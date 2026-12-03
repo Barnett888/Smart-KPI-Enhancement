@@ -57,11 +57,6 @@ def example():
     fig, axes = plt.subplots(
         4, 2, figsize=(9.6, 8.4), layout="constrained", sharex=True
     )
-    fig.suptitle(
-        "Completed batches at day 51                         Open batches at last observation",
-        fontsize=13,
-        weight="bold",
-    )
     for row, (label, product, segment, region, older, newer) in enumerate(BATCH_PAIRS):
         for col, (date, forecasts) in enumerate([(older, past), (newer, latest)]):
             batch = (product, segment, region, *date)
@@ -82,8 +77,18 @@ def example():
                 ls="--",
                 lw=2,
             )
-            ax.set_title(
-                f"{label}  ·  {date[0]}-{date[1]:02d}", loc="left", fontsize=10
+            title = f"{label}  ·  {date[0]}-{date[1]:02d}"
+            if row == 0:
+                heading = ("Completed batches", "Open batches")[col]
+                title = f"{heading}\n{title}"
+            ax.set_title(title, loc="left", fontsize=10)
+            ax.scatter(
+                origin,
+                100 * history.IFIR_RATE.iloc[-1],
+                s=17,
+                facecolor="white",
+                edgecolor="#1e3448",
+                zorder=4,
             )
             ax.text(
                 0.02,
@@ -118,7 +123,6 @@ def comparison():
     metrics = pd.read_csv(OUTPUT / "metrics_summary.csv")
     order = [
         "Persistence",
-        "ConstrainedPersistence",
         "CatBoost",
         "XGBoost",
         "LightGBM",
@@ -152,7 +156,7 @@ def comparison():
     ax.set_xticks(range(len(values.columns)), [f"Day {day}" for day in values.columns])
     ax.set_yticks(
         range(len(order)),
-        [s.replace("ConstrainedPersistence", "Constrained persistence") for s in order],
+        order,
     )
     ax.set_xlabel("Last observed day at forecast issue")
     ax.set_title(

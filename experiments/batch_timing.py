@@ -96,9 +96,8 @@ def recursive_forecast(meta, rates, counts, volume, train, test, age):
             x[f"lag{k + 1}"] = lags[k] * (
                 1 + noise * rng.uniform(-0.5, scale, len(test))
             )
-        floor = 1.0 if out else inf["initial_growth"]
         pred = np.maximum(
-            prev * floor, model.booster_.predict(x.to_numpy(), num_threads=2) + bias
+            prev, model.booster_.predict(x.to_numpy(), num_threads=2) + bias
         )
         out.append(pred)
         prev = pred
@@ -165,8 +164,13 @@ def run():
                 np.maximum(change, 0), axis=1
             )
         for name, pred in predictions.items():
-            if not np.isfinite(pred).all() or (np.diff(pred, axis=1, prepend=start) < 0).any():
-                raise ValueError(f"{name} produced an invalid cumulative path at day {age}")
+            if (
+                not np.isfinite(pred).all()
+                or (np.diff(pred, axis=1, prepend=start) < 0).any()
+            ):
+                raise ValueError(
+                    f"{name} produced an invalid cumulative path at day {age}"
+                )
             error = np.abs(pred - actual)
             for i, endpoint, curve in zip(test, error[:, -1], error.mean(axis=1)):
                 summary.append([*keys.iloc[i], volume[i], age, name, endpoint, curve])

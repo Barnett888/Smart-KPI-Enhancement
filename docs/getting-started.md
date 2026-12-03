@@ -28,7 +28,7 @@ Look for `No broken requirements found`. The launcher selects this checkout’s 
 ./run-local experiments/multi_seed.py
 ```
 
-The published benchmark uses three independent base seeds (17, 42 and 73). The runner verifies each run, then reports the equally weighted mean and sample standard deviation of each metric across seeds. Within each seed it fits each model for every historical cohort year and once more on the full observed extract for the open batches. Every model forecasts the same batch, origin and target-day combinations. The output also includes two persistence baselines and two ablations per tree model. Look for **484,409 historical forecast rows** and **8,615 outstanding days** in the verification summary.
+The published benchmark uses three independent base seeds (17, 42 and 73). The runner verifies each run, then reports the equally weighted mean and sample standard deviation of each metric across seeds. Within each seed it fits each model for every historical cohort year and once more on the full observed extract for the open batches. Every model forecasts the same batch, origin and target-day combinations. The output also includes a flat persistence baseline and two ablations per tree model. Look for **484,409 historical forecast rows** and **8,615 outstanding days** in the verification summary.
 
 ### Individual model runs
 

@@ -167,8 +167,7 @@ def tree_paths(name, train, prefixes, meta, keys, origin, seed, settings, tree_s
                     )
                     for j, high in enumerate((2.0, 1.7, 1.4)):
                         x[:, -3 + j] *= 1 + amp * rng.uniform(-0.5, high, len(keys))
-                floor = 1.001 if lead == 1 else 1.0
-                pred = np.maximum(prev * floor, model.predict(x) + bias)
+                pred = np.maximum(prev, model.predict(x) + bias)
                 steps.append(pred)
                 prev = pred
                 count = pred * vol
@@ -352,14 +351,13 @@ def forecast_cases(
         .IFIR_RATE.to_numpy()
     )
     rows["Persistence"] = start[ii]
-    rows["ConstrainedPersistence"] = 1.001 * start[ii]
     for name, values in preds.items():
         vals = values[ii, jj]
         if not np.isfinite(vals).all():
             raise ValueError(f"Nonfinite forecasts for {name}")
         if name in NEURAL_MODELS:
             rows[name + "_raw"] = vals
-            delivered = np.maximum(values.astype(float), 1.001 * start[:, None])
+            delivered = np.maximum(values.astype(float), start[:, None])
             vals = np.maximum.accumulate(delivered, axis=1)[ii, jj]
         rows[name] = vals
     rows["origin_rate"] = start[ii]
@@ -379,7 +377,7 @@ def summarize(frame, raw, models, output):
         for model in models:
             err = scored[model] - scored.actual
             prev = part.groupby("batch")[model].shift()
-            floor = np.where(prev.isna(), 1.001 * part.origin_rate, prev)
+            floor = prev.fillna(part.origin_rate)
             failed = (part[model] < floor) | (part[model] < 0)
             metrics.append(
                 {
@@ -499,7 +497,7 @@ def main():
             pass
     manifest = {
         "seed": args.seed,
-        "path_rule": "first >= 1.001 * origin; subsequent >= previous",
+        "path_rule": "first >= origin; subsequent >= previous",
         "steps": args.steps,
         "models": args.models,
         "python": platform.python_version(),

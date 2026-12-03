@@ -15,7 +15,7 @@ A quality team monitors each batch of devices for 120 days after delivery. On da
 
 Smart KPI forecasts the **Initial Field Incident Rate (IFIR)** for each product, channel, region and delivery month. It takes the observed part of the daily rate history and predicts one value for every remaining day. Completed batches let us test forecasts against what happened. Open batches are where the team still needs a forecast.
 
-For a batch of fixed volume, IFIR is cumulative incidents divided by delivered devices. Zero is valid, and a day with no new incidents can leave the rate flat. All 2,274 supplied batches have constant volume and non-decreasing observed IFIR. Every delivered forecast must therefore start at or above the observed rate and stay level or rise through day 120. The benchmark also retains a separate business rule requiring a 0.1% relative increase on the first forecast day when the origin rate is positive.
+For a batch of fixed volume, IFIR is cumulative incidents divided by delivered devices. Zero is valid, and a day with no new incidents can leave the rate flat. All 2,274 supplied batches have constant volume and non-decreasing observed IFIR. Every delivered forecast must therefore start at or above the observed rate and stay level or rise through day 120. At the four benchmark origins, 3,389 of 8,378 positive-rate cases with a recorded next day stayed flat (40.5%). The model can forecast zero additional incidents from the very first day.
 
 ## Eight batch forecasts
 
@@ -46,8 +46,8 @@ For a single model, follow the [individual training commands](docs/getting-start
 
 ## Benchmark results
 
-[![Heatmap of mean absolute error for six models and two persistence baselines at days 21, 51, 82 and 110. Lower values indicate smaller forecast errors.](docs/figures/model-errors.png)](docs/figures/model-errors.pdf)
+[![Heatmap of mean absolute error for six models and the persistence baseline at days 21, 51, 82 and 110. Lower values indicate smaller forecast errors.](docs/figures/model-errors.png)](docs/figures/model-errors.pdf)
 
-Each cell shows mean absolute error in incidents per 100 devices, averaged equally across seeds 17, 42 and 73, with the sample standard deviation across those three fits. Lower is better. At day 51, XGBoost scored **0.6310 ± 0.0002**, persistence **0.6889 ± 0.0000**, and constrained DeepAR **5.7215 ± 1.0533**. The heatmap uses the delivered model paths. The per-seed tables also include raw neural predictions and their path violation counts. Seed variation measures sensitivity to training and forecast randomness on the same batches.
+Each cell shows mean absolute error in incidents per 100 devices, averaged equally across seeds 17, 42 and 73, with the sample standard deviation across those three fits. Lower is better. At day 51, XGBoost scored **0.6371 ± 0.0002**, persistence **0.6889 ± 0.0000**, and constrained DeepAR **5.7217 ± 1.0533**. The heatmap uses the delivered model paths. The per-seed tables also include raw neural predictions and their path violation counts. Seed variation measures sensitivity to training and forecast randomness on the same batches.
 
 [Per-seed scores](docs/reference/metrics_by_seed.csv) · [Mean and SD by origin](docs/reference/metrics_summary.csv) · [Day-120 endpoint results](docs/reference/endpoint_metrics_summary.csv)

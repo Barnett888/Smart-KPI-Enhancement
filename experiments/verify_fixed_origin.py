@@ -12,6 +12,10 @@ from fixed_origin import DATA, END, KEY, ORIGINS, OUTPUT, NEURAL_MODELS, TREE_MO
 
 def verify(output, replay=None):
     manifest = json.loads((output / "manifest.json").read_text())
+    if manifest.get("path_rule") != "first >= origin; subsequent >= previous":
+        raise ValueError(
+            "Forecasts use an older path rule. Regenerate them with fixed_origin.py."
+        )
     assert hashlib.sha256(DATA.read_bytes()).hexdigest() == manifest["data_sha256"]
     for file, checksum in manifest["output_sha256"].items():
         assert hashlib.sha256((output / file).read_bytes()).hexdigest() == checksum, (
@@ -47,16 +51,16 @@ def verify(output, replay=None):
             assert (counts["min"] == age + 1).all() and (counts["max"] == END).all()
             assert (counts["size"] == END - age).all()
         for name in set(manifest["models"]).intersection(NEURAL_MODELS):
-            raw = frame[name + "_raw"].clip(lower=1.001 * frame.origin_rate)
+            raw = frame[name + "_raw"].clip(lower=frame.origin_rate)
             expected = raw.groupby([frame.batch, frame.origin]).cummax()
             np.testing.assert_array_equal(frame[name], expected)
         for col in all_models:
             if col.split("_")[0] in TREE_MODELS or col in (
                 *NEURAL_MODELS,
-                "ConstrainedPersistence",
+                "Persistence",
             ):
                 previous = frame.groupby(KEY + ["origin"])[col].shift()
-                floor = np.where(previous.isna(), 1.001 * frame.origin_rate, previous)
+                floor = np.where(previous.isna(), frame.origin_rate, previous)
                 assert (frame[col] >= 0).all()
                 assert (frame[col] >= floor).all()
     assert set(paths.origin) == set(ORIGINS)
