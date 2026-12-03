@@ -1,4 +1,4 @@
-"""Redraw the four thesis figures using archived forecast series and original split counts."""
+"""Redraw the four comparison figures using archived forecast series and original split counts."""
 
 from pathlib import Path
 

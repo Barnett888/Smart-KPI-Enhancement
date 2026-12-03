@@ -1,4 +1,4 @@
-"""Regenerate the thesis comparison tables and figures from the archived runs."""
+"""Regenerate comparison tables and figures from the archived runs."""
 
 import runpy
 
