@@ -262,12 +262,15 @@ def neural_paths(name, train, prefixes, meta, keys, origin, steps, seed):
     return np.column_stack(blocks)
 
 
+def training_cutoff(raw, year):
+    if year == raw.YEAR.min():
+        return raw.report_date.min() + pd.Timedelta(days=min(ORIGINS))
+    return pd.Timestamp(year=int(year), month=1, day=1) - pd.Timedelta(days=1)
+
+
 def run_year(raw, meta, year, models, steps, tree_settings=None, base_seed=SEED):
     cohort = raw[raw.YEAR == year]
-    first_year = raw.YEAR.min()
-    cutoff = pd.Timestamp(year=year, month=1, day=1) - pd.Timedelta(days=1)
-    if year == first_year:
-        cutoff = raw.report_date.min() + pd.Timedelta(days=min(ORIGINS))
+    cutoff = training_cutoff(raw, year)
     train = raw[raw.report_date <= cutoff]
     last_age = cohort.groupby("batch").IFIR_DAY.max()
     cases = pd.DataFrame(

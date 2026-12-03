@@ -41,6 +41,10 @@ Each panel shows observations, pooled increments, LightGBM, XGBoost and CatBoost
 
 We evaluated four depth/iteration combinations per tree on 2022 cohorts, then refit the selected settings for a separate 2024 evaluation. LightGBM and CatBoost selected depth 5 and 128 iterations. XGBoost selected depth 3 and 128 iterations. On the 2024 cohorts, its MAE was **0.5669** versus **0.5672** at the benchmark depth of 5, in incidents per 100 devices. [Tuning procedure and command](docs/experiments.md#tree-hyperparameter-tuning) · [All validation candidates](docs/reference/trees.csv) · [Later-cohort scores by seed](docs/reference/trees_test.csv)
 
+### Chronos-2 with and without fine-tuning
+
+We compared zero-shot forecasts with full-parameter fine-tuning on 10%, 50% and 100% of eligible historical batches. Pooled increments had the lowest daily MAE on issue days 21, 51 and 82. With ten days left, Chronos-2 trained on 10% had the lowest daily MAE (0.091 incidents per 100 devices). These are retrospective comparisons across three fine-tuning seeds. [Reproduce the experiment](docs/experiments.md#zero-shot-and-few-shot-chronos-2-across-four-issue-days) · [All models and issue days](docs/figures/chronos-comparison.pdf) · [Three example batches](docs/figures/chronos-batches.pdf)
+
 ## Reproduce the models
 
 | 🧭 Train and verify all six models | 🔬 Reproduce an experiment |
