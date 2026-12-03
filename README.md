@@ -1,7 +1,9 @@
-<h1 align="center"><img src="docs/smart-kpi.svg" width="100%" alt="Smart KPI — Field incident forecasting"></h1>
+# Smart KPI Enhancement: Time Series Forecasting of Failure Rates for Manufacturing Quality Assurance
+
+![Illustration of a device inspection line transitioning into observed and forecast incident-rate curves.](docs/cover.png)
 
 <p align="center">
-  <a href="docs/getting-started.md">🧭 Getting started</a> &nbsp; · &nbsp;
+  <a href="docs/getting-started.md">🧭 Reproduce all six models</a> &nbsp; · &nbsp;
   <a href="#benchmark">📊 Benchmark</a> &nbsp; · &nbsp;
   <a href="docs/experiments.md">🧪 Experiments</a> &nbsp; · &nbsp;
   <a href="docs/experiments.md#forecast-files">📦 Forecast files</a>
@@ -23,12 +25,21 @@ Smart KPI forecasts the **Initial Field Incident Rate (IFIR)** for each product,
 |---:|---:|---:|
 | **2,274** batches | **8,858** batch–origin pairs | **8,615** outstanding days across **164** open batches |
 
-## Run Smart KPI
+## Reproduce the models
 
-| 🧭 First forecast | 🔬 Reproduce an experiment |
+| 🧭 Train and verify all six models | 🔬 Reproduce an experiment |
 |---|---|
-| Set up the CPU environment, fit LightGBM and inspect a day-120 prediction for an open batch. | Run the six-model benchmark, test for future-data leakage, compare tree settings or reconstruct archived predictions. |
+| Set up the CPU environment, train all six models and compare their day-120 predictions for the same open batch. | Run the six-model benchmark, test for future-data leakage, compare tree settings or reconstruct archived predictions. |
 | [Follow the five-step walkthrough →](docs/getting-started.md) | [Open the experiment guide →](docs/experiments.md) |
+
+After installing the dependencies, these two commands train and verify **LightGBM, XGBoost, CatBoost, DeepAR, TFT and TiDE** together:
+
+```bash
+./run-local experiments/fixed_origin.py
+./run-local experiments/verify_fixed_origin.py
+```
+
+For a single model, follow the [individual training commands](docs/getting-started.md#individual-model-runs).
 
 <a id="benchmark"></a>
 

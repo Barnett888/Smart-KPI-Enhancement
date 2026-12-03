@@ -1,4 +1,6 @@
-# From clone to first forecast
+# Reproduce the six-model benchmark
+
+This guide retrains and evaluates all six models under the fixed-origin protocol. To rebuild comparisons from the saved submission predictions, run `./run-local reproduce_archive.py` after installation. The [archive notes](experiments.md#archived-predictions) explain how those historical predictions were produced.
 
 ## 1 · Get the code and data
 
@@ -20,37 +22,68 @@ python3.13 -m venv .venv
 
 Look for `No broken requirements found`. The launcher selects this checkout’s environment for each command.
 
-## 3 · Forecast with LightGBM
+## 3 · Train all six models
 
 ```bash
-./run-local experiments/fixed_origin.py --models LightGBM --output .cache/first-run
-./run-local experiments/verify_fixed_origin.py --output .cache/first-run
+./run-local experiments/fixed_origin.py
+./run-local experiments/verify_fixed_origin.py
 ```
 
-The first command fits LightGBM, its two ablations and the persistence baselines. The second checks the forecast keys, observed targets and path constraints. With the supplied extract, look for **484,409** historical forecast rows and **8,615** outstanding rows.
+The default run fits each model for every historical cohort year and once more on the full observed extract for the open batches. Every model forecasts the same batch, origin and target-day combinations. The output also includes two persistence baselines and two ablations per tree model. Look for **484,409 historical forecast rows** and **8,615 outstanding days** in the verification summary.
 
-## 4 · Inspect a day-120 prediction
+### Individual model runs
+
+To reproduce one model on its own, copy its command. Each writes to a separate directory. The neural models use the same 100 optimizer steps per fit as the full benchmark.
+
+| Model | Benchmark configuration | Standalone command |
+|---|---|---|
+| LightGBM | 128 boosting iterations, depth 5 | `./run-local experiments/fixed_origin.py --models LightGBM --output .cache/by-model/LightGBM` |
+| XGBoost | 128 boosting iterations, depth 5, histogram tree method | `./run-local experiments/fixed_origin.py --models XGBoost --output .cache/by-model/XGBoost` |
+| CatBoost | 128 boosting iterations, depth 5 | `./run-local experiments/fixed_origin.py --models CatBoost --output .cache/by-model/CatBoost` |
+| DeepAR | One LSTM layer, 16 hidden units, 16 sampled trajectories | `./run-local experiments/fixed_origin.py --models DeepAR --output .cache/by-model/DeepAR` |
+| TFT | Temporal Fusion Transformer, hidden size 16, one attention head | `./run-local experiments/fixed_origin.py --models TFT --output .cache/by-model/TFT` |
+| TiDE | Time-series dense encoder, hidden size 16, decoder output size 8 | `./run-local experiments/fixed_origin.py --models TiDE --output .cache/by-model/TiDE` |
+
+Verify any standalone run by passing its directory to the verifier. For example:
+
+```bash
+./run-local experiments/verify_fixed_origin.py --output .cache/by-model/TFT
+```
+
+## 4 · Compare the day-120 predictions for one open batch
+
+Run this after the combined benchmark. It prints the batch identifiers and the last observed monitoring day, then displays each model’s forecast in incidents per 100 devices.
 
 ```bash
 ./run-local - <<'PYTHON'
 import pandas as pd
 
-latest = pd.read_parquet(".cache/first-run/latest.parquet")
-columns = ["YEAR", "MONTH", "BU", "SEGMENT2", "GEO", "origin", "day", "LightGBM"]
-print(latest.loc[latest["day"] == 120, columns].head().to_string(index=False))
+models = ["LightGBM", "XGBoost", "CatBoost", "DeepAR", "TFT", "TiDE"]
+latest = pd.read_parquet("forecasts/fixed_origin/latest.parquet")
+batch = latest.loc[latest["day"].eq(120)].iloc[0]
+print(batch[["YEAR", "MONTH", "BU", "SEGMENT2", "GEO", "origin"]].to_string())
+print((batch[models].astype(float) * 100).rename("Incidents per 100 devices").to_string())
 PYTHON
 ```
 
-Each row identifies an open batch, its last observed day (`origin`), and its predicted day-120 rate. Multiply the stored rate by 100 to compare it with the example figure.
+For the February 2025 commercial Chromebook batch in Asia Pacific, the last observation is day 110. The verified day-120 forecasts are:
 
-## 5 · Run the full benchmark and redraw the figures
+| LightGBM | XGBoost | CatBoost | DeepAR | TFT | TiDE |
+|---:|---:|---:|---:|---:|---:|
+| 0.396373 | 0.394823 | 0.456578 | 0.318247 | 0.334940 | 0.314743 |
+
+These are forecasts in incidents per 100 devices. For accuracy, open `forecasts/fixed_origin/metrics.csv` for errors across observed future days or `endpoint_metrics.csv` for the day-120 errors of completed batches. Compare models within the same forecast origin.
+
+## 5 · Check the published scores and redraw the figures
+
+The two small reference tables in [reference/](reference/) come from the verified six-model CPU run. On the pinned environment, check for exact agreement with both tables:
 
 ```bash
-./run-local experiments/fixed_origin.py
-./run-local experiments/verify_fixed_origin.py
+diff -u docs/reference/metrics.csv forecasts/fixed_origin/metrics.csv
+diff -u docs/reference/endpoint_metrics.csv forecasts/fixed_origin/endpoint_metrics.csv
 ./run-local experiments/readme_figures.py
 ```
 
-The full run adds XGBoost, CatBoost, DeepAR, TFT and TiDE. It writes the forecasts and scores to `forecasts/fixed_origin/`. The final command uses those outputs to regenerate both README figures in `docs/figures/`.
+An empty diff means the corresponding table matches. The figure command draws the batch example and six-model comparison from your run. To compare every forecast across two independent fits, follow the [exact replay instructions](experiments.md#forecast-files).
 
-[Return to Smart KPI](../README.md)
+[Return to the project](../README.md)
