@@ -64,3 +64,19 @@ For fixed batch volume $V>0$ and cumulative incident count $C_t$, the target is 
 Archived evaluations retain the original 1.001 first-step multiplier and 0.998 floor for subsequent steps. A historical pass can therefore include daily decreases. The archive command joins saved predictions and ablations to observations by batch and monitoring day. It writes comparison and ablation tables and four vector PDFs to `forecasts/archive_reproduction/`. The feature-importance plot reconstructs the 15 split counts from the original chart.
 
 The original tree tests used realized incident counts and rate changes. The historical neural export assigned flattened predictions sequentially, so the archived files alone cannot establish the original neural batch assignments. The maintained benchmark trains from observed prefixes and aligns neural forecasts by batch and target day.
+
+## Increment study
+
+Run the deterministic alternatives with the same annual training cutoffs and forecast origins as the level models. The figure command also reads the seed-42 paths from the six-model benchmark.
+
+```bash
+./run-local experiments/fixed_origin.py --models PrefixPace AgeProfile PooledAgeProfile --output forecasts/increments
+./run-local experiments/verify_fixed_origin.py --output forecasts/increments
+./run-local experiments/increment_figures.py
+```
+
+`PrefixPace` extends the mean daily change since day zero. `AgeProfile` estimates a device-weighted daily incident rate by monitoring age on training records. It scales that profile to the batch's observed count increase. For an age absent from the training fold, both age-profile methods use the training-wide rate per device-day. If the historical age profile has zero cumulative exposure-weighted rate through the origin, the unpooled method falls back to prefix pace.
+
+`PooledAgeProfile` shrinks the batch multiplier toward one using a gamma–Poisson moment estimate fitted to the same training data. Sparse prefixes can borrow the historical rate even after zero observed incidents. Its daily increment is an expected rate, so a positive forecast does not imply that an individual batch must record an incident every day. The study is a follow-up on the same extract that revealed the plateau issue. Its scores are exploratory until tested on newer cohorts.
+
+The gallery uses the observed day-120 outcome **only after forecasting**, to rank the 2,110 completed day-51 batches by absolute endpoint error within each product group. It selects the nearest index to `q × (n − 1)` at q = 0.10, 0.50 and 0.90, breaking ties by batch index. The volume plot uses all completed batches, taking the median and 90th percentile of per-batch path MAE within each volume band.

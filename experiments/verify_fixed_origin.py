@@ -7,7 +7,16 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from fixed_origin import DATA, END, KEY, ORIGINS, OUTPUT, NEURAL_MODELS, TREE_MODELS
+from fixed_origin import (
+    DATA,
+    END,
+    KEY,
+    ORIGINS,
+    OUTPUT,
+    INCREMENT_MODELS,
+    NEURAL_MODELS,
+    TREE_MODELS,
+)
 
 
 def verify(output, replay=None):
@@ -57,6 +66,7 @@ def verify(output, replay=None):
         for col in all_models:
             if col.split("_")[0] in TREE_MODELS or col in (
                 *NEURAL_MODELS,
+                *INCREMENT_MODELS,
                 "Persistence",
             ):
                 previous = frame.groupby(KEY + ["origin"])[col].shift()

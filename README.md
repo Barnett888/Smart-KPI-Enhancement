@@ -27,6 +27,14 @@ Each row pairs two delivery months for the same product, channel and region. In 
 |---:|---:|---:|
 | **2,274** batches | **8,858** batch–origin pairs | **8,615** outstanding days across **164** open batches |
 
+## When a level forecast flattens
+
+A second experiment estimates daily incident increments from past cohorts. It learns the typical rate at each monitoring age and adjusts it using the batch's own incident history and device volume. On the day-51 backtest, its mean path error was **0.553 incidents per 100 devices**. On day 110, persistence had a slightly smaller error (0.156 versus 0.159). The pooled model also predicted some additional incidents for all 23 completed day-51 cases whose observed rate subsequently stayed flat.
+
+[![Fifteen completed batches grouped by product and by the 10th, 50th and 90th percentile of absolute endpoint error for the pooled increment model.](docs/figures/increment-gallery.png)](docs/figures/increment-gallery.pdf)
+
+The columns show small, typical and large errors within each product group. Δ is the pooled model's signed endpoint error per 100 devices. These outcome-selected cases illustrate behavior. The [full evaluation](docs/reference/increment_metrics.csv) uses all eligible batches. [Reproduce the increment study](docs/experiments.md#increment-study) · [Error by batch volume](docs/figures/increment-volume.pdf)
+
 ## Reproduce the models
 
 | 🧭 Train and verify all six models | 🔬 Reproduce an experiment |

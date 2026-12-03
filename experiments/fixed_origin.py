@@ -23,6 +23,7 @@ WINDOW = 14
 BLOCK = 7
 TREE_MODELS = ("LightGBM", "XGBoost", "CatBoost")
 NEURAL_MODELS = ("DeepAR", "TFT", "TiDE")
+INCREMENT_MODELS = ("AgeProfile", "PooledAgeProfile", "PrefixPace")
 
 
 def load_panel():
@@ -299,6 +300,61 @@ def run_year(raw, meta, year, models, steps, tree_settings=None, base_seed=SEED)
     return result, cutoff, len(train)
 
 
+def increment_paths(name, train, prefixes, origin):
+    """Accumulate nonnegative daily rates scaled by incidents observed since day zero."""
+    histories = prefixes.groupby("scenario", sort=True)
+    first, last = histories.first(), histories.last()
+    observed_change = (
+        (last.CUM_FAILED_QTY - first.CUM_FAILED_QTY) / last.VOLUME
+    ).to_numpy()
+    pace = observed_change / origin
+    days = np.minimum(origin[:, None] + np.arange(1, END - origin.min() + 1), END)
+    increase = pace[:, None] * (days - origin[:, None])
+    if name in ("AgeProfile", "PooledAgeProfile"):
+        # Each device contributes one exposure for each observed day after day zero.
+        daily = train.assign(
+            incidents=train.groupby("batch").CUM_FAILED_QTY.diff()
+        ).dropna(subset=["incidents"])
+        if daily.incidents.lt(0).any():
+            raise ValueError(
+                "Cumulative incident counts decreased in the training records."
+            )
+        exposures = daily.groupby("IFIR_DAY")[["incidents", "VOLUME"]].sum()
+        rate = exposures.incidents / exposures.VOLUME
+        fallback = daily.incidents.sum() / daily.VOLUME.sum()
+        weights = rate.reindex(range(1, END + 1), fill_value=fallback).to_numpy()
+        cumulative = np.r_[0.0, np.cumsum(weights)]
+        supported = cumulative[origin] > 0
+        scale = observed_change[supported] / cumulative[origin[supported]]
+        increase[supported] = scale[:, None] * (
+            cumulative[days[supported]] - cumulative[origin[supported], None]
+        )
+        if name == "PooledAgeProfile":
+            # Moment estimate of extra-Poisson variation in batch multipliers.
+            totals = daily.groupby("batch").agg(
+                count=("incidents", "sum"),
+                volume=("VOLUME", "first"),
+                age=("IFIR_DAY", "max"),
+            )
+            expected = totals.volume * cumulative[totals.age]
+            if expected.sum() > 0:
+                variance = max(
+                    0.0,
+                    (
+                        ((totals["count"] - expected) ** 2 - totals["count"]).sum()
+                        / (expected**2).sum()
+                    ),
+                )
+                volume = last.VOLUME.to_numpy()
+                multiplier = (1 + variance * observed_change * volume) / (
+                    1 + variance * volume * cumulative[origin]
+                )
+                increase = multiplier[:, None] * (
+                    cumulative[days] - cumulative[origin, None]
+                )
+    return last.IFIR_RATE.to_numpy()[:, None] + increase
+
+
 def forecast_cases(
     train, cohort, meta, cases, models, steps, seed, tree_settings=None, tree_seed=SEED
 ):
@@ -340,6 +396,8 @@ def forecast_cases(
                     tree_seed,
                 )
             )
+        elif name in INCREMENT_MODELS:
+            preds[name] = increment_paths(name, train, prefixes, origin)
         else:
             preds[name] = neural_paths(
                 name, train, prefixes, meta, keys, origin, steps, seed
@@ -437,7 +495,7 @@ def main():
     parser.add_argument(
         "--models",
         nargs="+",
-        choices=TREE_MODELS + NEURAL_MODELS,
+        choices=TREE_MODELS + NEURAL_MODELS + INCREMENT_MODELS,
         default=TREE_MODELS + NEURAL_MODELS,
     )
     parser.add_argument(

@@ -2,7 +2,14 @@
 
 import numpy as np
 import pandas as pd
-from fixed_origin import KEY, NEURAL_MODELS, TREE_MODELS, forecast_cases, load_panel
+from fixed_origin import (
+    KEY,
+    INCREMENT_MODELS,
+    NEURAL_MODELS,
+    TREE_MODELS,
+    forecast_cases,
+    load_panel,
+)
 
 
 def main():
@@ -21,7 +28,7 @@ def main():
     args = {
         "meta": meta,
         "cases": cases,
-        "models": TREE_MODELS + NEURAL_MODELS,
+        "models": TREE_MODELS + NEURAL_MODELS + INCREMENT_MODELS,
         "steps": 2,
         "seed": 42,
     }
