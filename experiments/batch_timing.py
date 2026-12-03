@@ -1,4 +1,4 @@
-"""Run the fixed-origin IFIR timing ablation and the historical pipeline comparator."""
+"""Run the fixed-origin IFIR timing ablation and the recursive tree comparator."""
 
 import json
 from pathlib import Path
@@ -41,7 +41,7 @@ def direct_features(meta, count, volume, age, days):
     return features
 
 
-def legacy_forecast(meta, rates, counts, volume, train, test, age):
+def recursive_forecast(meta, rates, counts, volume, train, test, age):
     # Batch-vectorized version of the submission's recursive loop. Observed
     # numeric features are held at their cutoff values for all future rows.
     def rows(indices, days):
@@ -96,7 +96,7 @@ def legacy_forecast(meta, rates, counts, volume, train, test, age):
             x[f"lag{k + 1}"] = lags[k] * (
                 1 + noise * rng.uniform(-0.5, scale, len(test))
             )
-        floor = inf["min_decay"] if out else inf["initial_growth"]
+        floor = 1.0 if out else inf["initial_growth"]
         pred = np.maximum(
             prev * floor, model.booster_.predict(x.to_numpy(), num_threads=2) + bias
         )
@@ -137,7 +137,7 @@ def run():
         predictions["peers"] = start + np.stack(
             [np.median(rem[peer_ids[peer_key[i]] or train], axis=0) for i in test]
         )
-        predictions["recursive"] = legacy_forecast(
+        predictions["recursive"] = recursive_forecast(
             meta[legacy_cols], rates, counts, volume, train, test, age
         )
         # Direct models share the same training horizons, objective and capacity.
@@ -165,6 +165,8 @@ def run():
                 np.maximum(change, 0), axis=1
             )
         for name, pred in predictions.items():
+            if not np.isfinite(pred).all() or (np.diff(pred, axis=1, prepend=start) < 0).any():
+                raise ValueError(f"{name} produced an invalid cumulative path at day {age}")
             error = np.abs(pred - actual)
             for i, endpoint, curve in zip(test, error[:, -1], error.mean(axis=1)):
                 summary.append([*keys.iloc[i], volume[i], age, name, endpoint, curve])

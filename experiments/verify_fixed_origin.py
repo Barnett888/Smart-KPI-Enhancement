@@ -28,7 +28,8 @@ def verify(output, replay=None):
         if c not in KEY + ["batch", "day", "origin", "actual", "origin_rate"]
     ]
     assert set(manifest["models"]).issubset(all_models)
-    for frame in (paths, latest):
+    for frame, historical in ((paths, True), (latest, False)):
+        frame = frame.sort_values(KEY + ["origin", "day"])
         assert not frame.duplicated(KEY + ["origin", "day"]).any()
         assert np.isfinite(frame[all_models]).all().all()
         keys = pd.MultiIndex.from_frame(frame[KEY + ["day"]])
@@ -37,7 +38,7 @@ def verify(output, replay=None):
         np.testing.assert_allclose(frame.origin_rate, rates.loc[keys])
         for _, part in frame.groupby("origin"):
             age = int(part.origin.iloc[0])
-            if frame is paths:
+            if historical:
                 eligible = last[last >= age]
             else:
                 eligible = last[last == age]

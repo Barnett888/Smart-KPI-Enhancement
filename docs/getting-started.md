@@ -7,8 +7,8 @@ This guide retrains and evaluates all six models under the fixed-origin protocol
 Use Bash on **Linux x86-64 with Python 3.13.18** for the verified CPU setup. Windows users can follow the same steps inside an x86-64 WSL2 Linux distribution. The checkout includes the batch data and historical prediction files.
 
 ```bash
-git clone https://github.com/Barnett888/CIKM2026.git
-cd CIKM2026
+git clone https://github.com/Barnett888/Smart-KPI-Enhancement.git
+cd Smart-KPI-Enhancement
 ```
 
 ## 2 · Install the project environment

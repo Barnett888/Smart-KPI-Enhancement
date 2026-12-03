@@ -16,7 +16,7 @@ The auxiliary tuning and timing experiments use fixed settings for randomness an
 
 The **tree tuning** command compares LightGBM, XGBoost and CatBoost with the same training cutoff, recursive forecasting code and observed validation targets. It ranks depth and iteration settings by mean absolute error across scored days and writes all candidates to `forecasts/tuning.csv`. Use `--year`, `--models`, `--depths` and `--iterations` to choose the comparison. The main benchmark retains its prespecified settings. Evaluate any choice made from this table on a later cohort.
 
-The **timing experiment** uses its own chronological split of completed cohorts. It prints curve and endpoint errors in incidents per 10,000 devices, with paired delivery-month intervals.
+The **timing experiment** uses its own chronological split of completed cohorts. Its recursive tree comparator uses the submission’s fitted settings with the current non-decreasing floor. The experiment checks every method from the last observed value through day 120 before it prints curve and endpoint errors in incidents per 10,000 devices, with paired delivery-month intervals.
 
 ## Forecast files
 
