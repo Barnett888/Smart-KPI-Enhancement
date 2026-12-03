@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+interpreter="$PWD/.venv/bin/python"
+if [[ ! -x "$interpreter" ]]; then
+    echo "Create .venv using the setup commands in README.md before running experiments." >&2
+    exit 1
+fi
+unset PYTHONPATH PYTHONHOME
+export PYTHONNOUSERSITE=1
+export PYTHONDONTWRITEBYTECODE=1
+# The Linux LightGBM wheel uses libgomp supplied by the CPU PyTorch wheel.
+torch_lib="$("$interpreter" -c 'import sysconfig; from pathlib import Path; print(Path(sysconfig.get_path("purelib"))/"torch/lib")')"
+if [[ -f "$torch_lib/libgomp.so.1" ]]; then export LD_LIBRARY_PATH="$torch_lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi
+export MPLCONFIGDIR="$PWD/.cache/matplotlib"
+export NIXTLA_ID_AS_COL=1
+exec "$interpreter" "$@"
