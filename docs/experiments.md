@@ -12,9 +12,9 @@
 
 The main benchmark computes metrics separately at each seed, using identical folds and scoring rows. Tree estimator initialization uses the base seed. Neural training and tree forecast perturbations use base seed plus cohort year in the backtest and the base seed for the final fit. The `*_by_seed.csv` files retain individual scores. The `*_summary.csv` files report mean and sample SD over the runs (denominator *n* − 1). The model forecasts for open batches remain available separately for each seed.
 
-The auxiliary tuning and timing experiments use fixed settings for randomness and report their own results. The archived predictions carry no independent seed replicates.
+Tree tuning averages the benchmark seeds. The separate timing study uses a fixed seed. The archived predictions carry no independent seed replicates.
 
-The **tree tuning** command compares LightGBM, XGBoost and CatBoost with the same training cutoff, recursive forecasting code and observed validation targets. It ranks depth and iteration settings by mean absolute error across scored days and writes all candidates to `forecasts/tuning.csv`. Use `--year`, `--models`, `--depths` and `--iterations` to choose the comparison. The main benchmark retains its prespecified settings. Evaluate any choice made from this table on a later cohort.
+The [tree tuning study](#tree-hyperparameter-tuning) evaluates the effect of capacity separately from the common-capacity benchmark.
 
 The **timing experiment** uses its own chronological split of completed cohorts. Its recursive tree comparator uses the submission’s fitted settings with the current non-decreasing floor. The experiment checks every method from the last observed value through day 120 before it prints curve and endpoint errors in incidents per 10,000 devices, with paired delivery-month intervals.
 
@@ -80,3 +80,22 @@ Run the deterministic alternatives with the same annual training cutoffs and for
 `PooledAgeProfile` shrinks the batch multiplier toward one using a gamma–Poisson moment estimate fitted to the same training data. Sparse prefixes can borrow the historical rate even after zero observed incidents. Its daily increment is an expected rate, so a positive forecast does not imply that an individual batch must record an incident every day. The study is a follow-up on the same extract that revealed the plateau issue. Its scores are exploratory until tested on newer cohorts.
 
 The gallery uses the observed day-120 outcome **only after forecasting**, to rank the 2,110 completed day-51 batches by absolute endpoint error within each product group. It selects the nearest index to `q × (n − 1)` at q = 0.10, 0.50 and 0.90, breaking ties by batch index. The volume plot uses all completed batches, taking the median and 90th percentile of per-batch path MAE within each volume band.
+
+## Tree hyperparameter tuning
+
+```bash
+./run-local experiments/tune_trees.py --year 2022 --test-year 2024 --output .cache/tuning/trees.csv
+```
+
+1. Fit each tree using records available through December 31, 2021. Cross depths 3 and 5 with 64 and 128 iterations, keeping the learning rate at 0.05.
+2. Forecast the 2022 cohorts from days 21, 51, 82 and 110 through day 120 with the same recursive rules as the plotted trees. Compute path MAE over all 111,888 observed batch–origin–target rows at each seed (17, 42 and 73). Each observed row has equal weight.
+3. For each tree, choose the configuration with the lowest mean seed MAE. Exact ties favor smaller depth, then fewer iterations.
+4. Refit the selected and benchmark configurations using records available through December 31, 2023. Score the 2024 cohorts on 111,240 observed rows per seed. All validation outcomes predate this refit. Identical selected and benchmark settings share one fit per seed.
+
+| Tree | Depth / iterations selected | 2022 validation MAE | 2024 selected MAE | 2024 benchmark MAE |
+|---|---:|---:|---:|---:|
+| LightGBM | 5 / 128 | 0.4641 | 2.6569 | 2.6569 |
+| XGBoost | 3 / 128 | 0.4393 | 0.5669 | 0.5672 |
+| CatBoost | 5 / 128 | 0.4418 | 0.5789 | 0.5789 |
+
+The table uses incidents per 100 devices. CSV files store incidents per device. The [grid summary](reference/trees.csv), [validation scores by seed](reference/trees_by_seed.csv) and [2024 scores by seed](reference/trees_test.csv) are included for comparison. The gallery uses the original common-capacity fits. The pooled increment model estimates its pooling strength by moments on each training fold and has no tree-depth or iteration settings.

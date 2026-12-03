@@ -11,6 +11,8 @@ lightning_logs/
 forecasts/archive_reproduction/
 forecasts/fixed_origin/
 forecasts/tuning.csv
+forecasts/tuning_by_seed.csv
+forecasts/tuning_test.csv
 *.baiduyun.uploading.cfg
 *:Zone.Identifier
 .DS_Store

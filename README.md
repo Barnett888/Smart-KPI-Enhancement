@@ -19,9 +19,9 @@ For a batch of fixed volume, IFIR is cumulative incidents divided by delivered d
 
 ## Eight batch forecasts
 
-[![Eight LightGBM batch paths across four products and regions. The left panels compare day-51 forecasts to subsequent observations. The right panels forecast the outstanding days for open batches.](docs/figures/forecast-example.png)](docs/figures/forecast-example.pdf)
+[![LightGBM, XGBoost and CatBoost paths for eight batches across four products and regions. The left panels compare day-51 forecasts to subsequent observations. The right panels forecast the outstanding days for open batches.](docs/figures/forecast-example.png)](docs/figures/forecast-example.pdf)
 
-Each row pairs two delivery months for the same product, channel and region. In the left column, the green curve shows what happened after the forecast was issued. In the right column, the shaded period is still unobserved. Dashed orange lines are seed-42 LightGBM predictions from the saved forecast files. Every panel has its own vertical scale. The October 2021 Chromebook forecast levels off at 0.198 incidents per 100 devices, while the batch eventually reaches 0.305. A valid cumulative curve can still underestimate later failures.
+Each row pairs two delivery months for the same product, channel and region. In the left column, the green curve shows what happened after the forecast was issued. In the right column, the shaded period is still unobserved. The three tree curves use seed 42 and the common benchmark settings (depth 5, 128 iterations). Every panel has its own vertical scale. The October 2021 Chromebook LightGBM forecast levels off at 0.198 incidents per 100 devices, while the batch eventually reaches 0.305. A valid cumulative curve can still underestimate later failures.
 
 | Batches in the extract | Historical forecasts issued | Current forecast delivery |
 |---:|---:|---:|
@@ -29,11 +29,17 @@ Each row pairs two delivery months for the same product, channel and region. In 
 
 ## When a level forecast flattens
 
-A second experiment estimates daily incident increments from past cohorts. It learns the typical rate at each monitoring age and adjusts it using the batch's own incident history and device volume. On the day-51 backtest, its mean path error was **0.553 incidents per 100 devices**. On day 110, persistence had a slightly smaller error (0.156 versus 0.159). The pooled model also predicted some additional incidents for all 23 completed day-51 cases whose observed rate subsequently stayed flat.
+**Pooled increments** forecasts how many additional incidents to expect each day. It first estimates a daily incident rate per device from earlier batches at the same monitoring age. Then it adjusts that rate for the batch currently being monitored. A large, well-observed batch has more influence on its own estimate. A small or sparsely observed batch borrows more from the historical pattern.
+
+For the October 2021 Asia Pacific Chromebook batch, 8 incidents accumulated after day zero through day 51. The historical profile implied 17.2 for its 8,520 devices. Pooling gave the batch a multiplier of 0.52 times the historical rate. Adding the expected remaining incidents to the observed level gave a day-120 forecast of **0.235 incidents per 100 devices**, compared with **0.305 observed**. On the day-51 backtest, its mean path error was **0.553 incidents per 100 devices**. On day 110, persistence had a slightly smaller error (0.156 versus 0.159). The pooled model also predicted some additional incidents for all 23 completed day-51 cases whose observed rate subsequently stayed flat.
 
 [![Fifteen completed batches grouped by product and by the 10th, 50th and 90th percentile of absolute endpoint error for the pooled increment model.](docs/figures/increment-gallery.png)](docs/figures/increment-gallery.pdf)
 
-The columns show small, typical and large errors within each product group. Δ is the pooled model's signed endpoint error per 100 devices. These outcome-selected cases illustrate behavior. The [full evaluation](docs/reference/increment_metrics.csv) uses all eligible batches. [Reproduce the increment study](docs/experiments.md#increment-study) · [Error by batch volume](docs/figures/increment-volume.pdf)
+Each panel shows observations, pooled increments, LightGBM, XGBoost and CatBoost on identical dates. The columns show small, typical and large pooled endpoint errors within each product group. Δ is the pooled model's signed endpoint error per 100 devices. These outcome-selected cases illustrate behavior. The [full evaluation](docs/reference/increment_metrics.csv) uses all eligible batches. [Reproduce the increment study](docs/experiments.md#increment-study) · [Error by batch volume](docs/figures/increment-volume.pdf)
+
+## Tree hyperparameter tuning
+
+We evaluated four depth/iteration combinations per tree on 2022 cohorts, then refit the selected settings for a separate 2024 evaluation. LightGBM and CatBoost selected depth 5 and 128 iterations. XGBoost selected depth 3 and 128 iterations. On the 2024 cohorts, its MAE was **0.5669** versus **0.5672** at the benchmark depth of 5, in incidents per 100 devices. [Tuning procedure and command](docs/experiments.md#tree-hyperparameter-tuning) · [All validation candidates](docs/reference/trees.csv) · [Later-cohort scores by seed](docs/reference/trees_test.csv)
 
 ## Reproduce the models
 

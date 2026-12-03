@@ -7,14 +7,15 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 import numpy as np
 import pandas as pd
+from readme_figures import TREE_LINES
 from fixed_origin import ROOT, TREE_MODELS, NEURAL_MODELS, load_panel
 
 OUT = ROOT / "docs/figures"
 POOL = "PooledAgeProfile"
 LINES = [
     ("actual", "Observed", "#243548", "-"),
-    ("LightGBM", "LightGBM", "#af592a", "--"),
-    (POOL, "Pooled increments", "#007669", "-."),
+    *((model, model, color, style) for model, color, style in TREE_LINES),
+    (POOL, "Pooled increments", "#007669", (0, (7, 2))),
 ]
 PRODUCTS = {
     "CHROMEBOOK": "Chromebook",
@@ -44,8 +45,8 @@ def finish(fig, name, legend=True):
             Line2D([], [], label=label, color=color, ls=style)
             for _, label, color, style in LINES
         ]
-        fig.legend(handles=handles, loc="outside upper center", ncols=3, frameon=False)
-        fig.supylabel("Cumulative incidents per 100 devices")
+        fig.legend(handles=handles, loc="outside upper center", ncols=5, frameon=False)
+        fig.supylabel("Incidents per 100 devices")
         fig.supxlabel("Monitoring day")
     for ext in ("pdf", "png"):
         fig.savefig(

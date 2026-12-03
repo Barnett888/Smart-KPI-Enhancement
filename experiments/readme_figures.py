@@ -12,6 +12,11 @@ from fixed_origin import DATA, ROOT
 from multi_seed import OUTPUT
 
 DEST = ROOT / "docs" / "figures"
+TREE_LINES = [
+    ("LightGBM", "#b45720", "--"),
+    ("XGBoost", "#74429b", ":"),
+    ("CatBoost", "#397db5", (0, (5, 2, 1, 2))),
+]
 BATCH_PAIRS = [
     (
         "Chromebook · Asia Pacific",
@@ -70,13 +75,14 @@ def example():
             ax.axvline(origin, color="#82969a", lw=0.8, ls=":")
             ax.plot(history.IFIR_DAY, 100 * history.IFIR_RATE, color="#1e3448", lw=2)
             ax.plot(future.IFIR_DAY, 100 * future.IFIR_RATE, color="#127266", lw=2)
-            ax.plot(
-                [origin, *path.day],
-                [100 * history.IFIR_RATE.iloc[-1], *(100 * path.LightGBM)],
-                color="#ac491b",
-                ls="--",
-                lw=2,
-            )
+            for model, color, style in TREE_LINES:
+                ax.plot(
+                    [origin, *path.day],
+                    [100 * history.IFIR_RATE.iloc[-1], *(100 * path[model])],
+                    color=color,
+                    ls=style,
+                    lw=1.6,
+                )
             title = f"{label}  ·  {date[0]}-{date[1]:02d}"
             if row == 0:
                 heading = ("Completed batches", "Open batches")[col]
@@ -109,11 +115,11 @@ def example():
             for color, style, name in [
                 ("#1e3448", "-", "Available at issue"),
                 ("#127266", "-", "Later observations"),
-                ("#ac491b", "--", "LightGBM forecast"),
+                *((color, style, model) for model, color, style in TREE_LINES),
             ]
         ],
         loc="outside lower center",
-        ncols=3,
+        ncols=5,
         frameon=False,
     )
     save(fig, "forecast-example")
