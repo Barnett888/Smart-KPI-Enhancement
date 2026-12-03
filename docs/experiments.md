@@ -123,3 +123,7 @@ python experiments/chronos_report.py
 ```
 
 The first command writes forecasts and exact training membership to `forecasts/chronos_adaptation`. Completed fold outputs are reused. Use a fresh `--output` directory (and matching report `--input`) to repeat the experiment from scratch. The second command checks reference targets, forecast coverage, monotonicity, cutoffs and nested membership before producing [scores by seed](reference/chronos_scores.csv), [training sample sizes](reference/chronos_folds.csv), the [accuracy comparison](figures/chronos-comparison.pdf) and [example batch forecasts](figures/chronos-batches.pdf).
+
+## All batches
+
+After generating the historical increment, three-seed benchmark and Chronos-2 adaptation forecasts, run `./run-local experiments/batch_atlas.py`. This builds the [all-batch results](batch-results/README.md), including one PDF page per batch, a searchable index, per-batch scores and the equal-weight summary. Use `--years 2025` to render just that year's plots and rebuild the score tables for all years.

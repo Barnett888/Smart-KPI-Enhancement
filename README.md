@@ -17,6 +17,8 @@ Smart KPI forecasts the **Initial Field Incident Rate (IFIR)** for each product,
 
 For a batch of fixed volume, IFIR is cumulative incidents divided by delivered devices. Zero is valid, and a day with no new incidents can leave the rate flat. All 2,274 supplied batches have constant volume and non-decreasing observed IFIR. Every delivered forecast must therefore start at or above the observed rate and stay level or rise through day 120. At the four benchmark origins, 3,389 of 8,378 positive-rate cases with a recorded next day stayed flat (40.5%). The model can forecast zero additional incidents from the very first day.
 
+[Browse all 2,274 batches, forecast plots and per-batch scores](docs/batch-results/README.md).
+
 ## Eight batch forecasts
 
 [![LightGBM, XGBoost and CatBoost paths for eight batches across four products and regions. The left panels compare day-51 forecasts to subsequent observations. The right panels forecast the outstanding days for open batches.](docs/figures/forecast-example.png)](docs/figures/forecast-example.pdf)
