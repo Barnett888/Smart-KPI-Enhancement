@@ -35,6 +35,10 @@ def load_panel():
         raise ValueError("Expected positive constant batch volumes.")
     if raw.IFIR_DAY.max() != END or not np.isfinite(raw.IFIR_RATE).all():
         raise ValueError("Unexpected final age or invalid rate.")
+    if raw.IFIR_RATE.lt(0).any() or groups.IFIR_RATE.diff().lt(0).any():
+        raise ValueError(
+            "Expected nonnegative, non-decreasing cumulative IFIR within each batch."
+        )
     raw["batch"] = groups.ngroup()
     meta = raw.drop_duplicates("batch").set_index("batch")[KEY + ["VOLUME"]]
     dates = pd.to_datetime({"year": raw.YEAR, "month": raw.MONTH, "day": 1})
@@ -163,7 +167,7 @@ def tree_paths(name, train, prefixes, meta, keys, origin, seed, settings, tree_s
                     )
                     for j, high in enumerate((2.0, 1.7, 1.4)):
                         x[:, -3 + j] *= 1 + amp * rng.uniform(-0.5, high, len(keys))
-                floor = 1.001 if lead == 1 else 0.998
+                floor = 1.001 if lead == 1 else 1.0
                 pred = np.maximum(prev * floor, model.predict(x) + bias)
                 steps.append(pred)
                 prev = pred
@@ -353,6 +357,10 @@ def forecast_cases(
         vals = values[ii, jj]
         if not np.isfinite(vals).all():
             raise ValueError(f"Nonfinite forecasts for {name}")
+        if name in NEURAL_MODELS:
+            rows[name + "_raw"] = vals
+            delivered = np.maximum(values.astype(float), 1.001 * start[:, None])
+            vals = np.maximum.accumulate(delivered, axis=1)[ii, jj]
         rows[name] = vals
     rows["origin_rate"] = start[ii]
     return rows.merge(meta[KEY], left_on="batch", right_index=True)
@@ -371,10 +379,8 @@ def summarize(frame, raw, models, output):
         for model in models:
             err = scored[model] - scored.actual
             prev = part.groupby("batch")[model].shift()
-            floor = np.where(prev.isna(), 1.001 * part.origin_rate, 0.998 * prev)
-            failed = (part[model] < floor - (1e-12 + 1e-7 * np.abs(floor))) | (
-                part[model] < 0
-            )
+            floor = np.where(prev.isna(), 1.001 * part.origin_rate, prev)
+            failed = (part[model] < floor) | (part[model] < 0)
             metrics.append(
                 {
                     "origin": age,
@@ -493,6 +499,7 @@ def main():
             pass
     manifest = {
         "seed": args.seed,
+        "path_rule": "first >= 1.001 * origin; subsequent >= previous",
         "steps": args.steps,
         "models": args.models,
         "python": platform.python_version(),

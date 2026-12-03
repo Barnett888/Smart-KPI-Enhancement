@@ -15,11 +15,13 @@ A quality team monitors each batch of devices for 120 days after delivery. On da
 
 Smart KPI forecasts the **Initial Field Incident Rate (IFIR)** for each product, channel, region and delivery month. It takes the observed part of the daily rate history and predicts one value for every remaining day. Completed batches let us test forecasts against what happened. Open batches are where the team still needs a forecast.
 
-## One batch, one forecast
+For a batch of fixed volume, IFIR is cumulative incidents divided by delivered devices. Zero is valid, and a day with no new incidents can leave the rate flat. All 2,274 supplied batches have constant volume and non-decreasing observed IFIR. Every delivered forecast must therefore start at or above the observed rate and stay level or rise through day 120. The benchmark also retains a separate business rule requiring a 0.1% relative increase on the first forecast day when the origin rate is positive.
 
-[![Day-51 LightGBM forecast for an October 2021 commercial Chromebook batch in Asia Pacific. The forecast jumps above the observed rate at first, then ends below it.](docs/figures/forecast-example.png)](docs/figures/forecast-example.pdf)
+## Eight batch forecasts
 
-**Reading the example.** The example uses seed 42. The dotted line marks the day the forecast was issued. LightGBM had seen only the navy history. The orange forecast anticipated an early rise, then leveled off near **0.18 incidents per 100 devices**. The batch continued to accumulate incidents and reached **0.31**. Click either figure in this guide for its vector PDF.
+[![Eight LightGBM batch paths across four products and regions. The left panels compare day-51 forecasts to subsequent observations. The right panels forecast the outstanding days for open batches.](docs/figures/forecast-example.png)](docs/figures/forecast-example.pdf)
+
+Each row pairs two delivery months for the same product, channel and region. In the left column, the green curve shows what happened after the forecast was issued. In the right column, the shaded period is still unobserved. Dashed orange lines are seed-42 LightGBM predictions from the saved forecast files. Every panel has its own vertical scale. The October 2021 Chromebook forecast levels off at 0.198 incidents per 100 devices, while the batch eventually reaches 0.305. A valid cumulative curve can still underestimate later failures.
 
 | Batches in the extract | Historical forecasts issued | Current forecast delivery |
 |---:|---:|---:|
@@ -46,6 +48,6 @@ For a single model, follow the [individual training commands](docs/getting-start
 
 [![Heatmap of mean absolute error for six models and two persistence baselines at days 21, 51, 82 and 110. Lower values indicate smaller forecast errors.](docs/figures/model-errors.png)](docs/figures/model-errors.pdf)
 
-Each cell shows mean absolute error in incidents per 100 devices, averaged equally across seeds 17, 42 and 73, with the sample standard deviation across those three fits. Lower is better. At day 51, XGBoost scored **0.6449 ± 0.0004**, persistence **0.6889 ± 0.0000**, and DeepAR **5.6298 ± 1.0918**. Seed variation measures sensitivity to training and forecast randomness on the same data. It does not measure uncertainty across new batches.
+Each cell shows mean absolute error in incidents per 100 devices, averaged equally across seeds 17, 42 and 73, with the sample standard deviation across those three fits. Lower is better. At day 51, XGBoost scored **0.6310 ± 0.0002**, persistence **0.6889 ± 0.0000**, and constrained DeepAR **5.7215 ± 1.0533**. The heatmap uses the delivered model paths. The per-seed tables also include raw neural predictions and their path violation counts. Seed variation measures sensitivity to training and forecast randomness on the same batches.
 
 [Per-seed scores](docs/reference/metrics_by_seed.csv) · [Mean and SD by origin](docs/reference/metrics_summary.csv) · [Day-120 endpoint results](docs/reference/endpoint_metrics_summary.csv)

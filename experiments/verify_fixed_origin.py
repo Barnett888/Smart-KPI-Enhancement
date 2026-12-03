@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from fixed_origin import DATA, END, KEY, ORIGINS, OUTPUT, TREE_MODELS
+from fixed_origin import DATA, END, KEY, ORIGINS, OUTPUT, NEURAL_MODELS, TREE_MODELS
 
 
 def verify(output, replay=None):
@@ -45,14 +45,19 @@ def verify(output, replay=None):
             assert eligible.index.equals(counts.index)
             assert (counts["min"] == age + 1).all() and (counts["max"] == END).all()
             assert (counts["size"] == END - age).all()
+        for name in set(manifest["models"]).intersection(NEURAL_MODELS):
+            raw = frame[name + "_raw"].clip(lower=1.001 * frame.origin_rate)
+            expected = raw.groupby([frame.batch, frame.origin]).cummax()
+            np.testing.assert_array_equal(frame[name], expected)
         for col in all_models:
-            if col.split("_")[0] in TREE_MODELS or col == "ConstrainedPersistence":
+            if col.split("_")[0] in TREE_MODELS or col in (
+                *NEURAL_MODELS,
+                "ConstrainedPersistence",
+            ):
                 previous = frame.groupby(KEY + ["origin"])[col].shift()
-                floor = np.where(
-                    previous.isna(), 1.001 * frame.origin_rate, 0.998 * previous
-                )
+                floor = np.where(previous.isna(), 1.001 * frame.origin_rate, previous)
                 assert (frame[col] >= 0).all()
-                assert (frame[col] >= floor - 1e-7 * np.abs(floor) - 1e-12).all()
+                assert (frame[col] >= floor).all()
     assert set(paths.origin) == set(ORIGINS)
     assert len(latest) == int((END - last).sum()) and latest.actual.isna().all()
     if replay:

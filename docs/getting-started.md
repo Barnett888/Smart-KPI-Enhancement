@@ -32,6 +32,8 @@ The published benchmark uses three independent base seeds (17, 42 and 73). The r
 
 ### Individual model runs
 
+The six named columns contain the non-decreasing forecasts. The neural runs also export `DeepAR_raw`, `TFT_raw` or `TiDE_raw` for comparison.
+
 To reproduce one model on its own at seed 42 (use `--seed` to change it), copy its command. Each writes to a separate directory. The neural models use the same 100 optimizer steps per fit as the full benchmark.
 
 | Model | Benchmark configuration | Standalone command |
@@ -69,13 +71,13 @@ For the February 2025 commercial Chromebook batch in Asia Pacific, the last obse
 
 | LightGBM | XGBoost | CatBoost | DeepAR | TFT | TiDE |
 |---:|---:|---:|---:|---:|---:|
-| 0.396373 | 0.394823 | 0.456578 | 0.318247 | 0.334940 | 0.314743 |
+| 0.396373 | 0.394823 | 0.456578 | 0.318247 | 0.334940 | 0.333629 |
 
 These are forecasts in incidents per 100 devices. For accuracy, open `forecasts/multi_seed/metrics_summary.csv` for errors across observed future days or `endpoint_metrics_summary.csv` for the day-120 errors of completed batches. Compare models within the same forecast origin.
 
 ## 5 · Check the published scores and redraw the figures
 
-The published [reference tables](reference/) include per-seed scores and their summaries. The original `metrics.csv` and `endpoint_metrics.csv` preserve the seed-42 comparison. Check both multi-seed summaries on the pinned CPU environment:
+The published [reference tables](reference/) include per-seed scores and their summaries. The files `metrics.csv` and `endpoint_metrics.csv` contain the corrected seed-42 scores. Check both multi-seed summaries on the pinned CPU environment:
 
 ```bash
 diff -u docs/reference/metrics_summary.csv forecasts/multi_seed/metrics_summary.csv

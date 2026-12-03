@@ -4,6 +4,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 from matplotlib.colors import LogNorm
 import pandas as pd
 
@@ -11,7 +12,33 @@ from fixed_origin import DATA, ROOT
 from multi_seed import OUTPUT
 
 DEST = ROOT / "docs" / "figures"
-COHORT = 'YEAR == 2021 and MONTH == 10 and BU == "CHROMEBOOK" and SEGMENT2 == "COMMERCIAL" and GEO == "AP"'
+BATCH_PAIRS = [
+    (
+        "Chromebook · Asia Pacific",
+        "CHROMEBOOK",
+        "COMMERCIAL",
+        "AP",
+        (2021, 10),
+        (2025, 2),
+    ),
+    ("Desktop · EMEA", "GLOBAL DT", "COMMERCIAL", "EMEA", (2021, 11), (2025, 3)),
+    (
+        "Consumer notebook · North America",
+        "CONSUMER NB",
+        "CONSUMER",
+        "NA",
+        (2021, 10),
+        (2025, 4),
+    ),
+    (
+        "Business notebook · Brazil",
+        "COMMERCIAL NB",
+        "COMMERCIAL",
+        "BRAZIL",
+        (2021, 10),
+        (2025, 5),
+    ),
+]
 
 
 def save(fig, name):
@@ -22,47 +49,68 @@ def save(fig, name):
 
 
 def example():
-    observed = (
-        pd.read_csv(DATA, keep_default_na=False).query(COHORT).sort_values("IFIR_DAY")
+    key = ["BU", "SEGMENT2", "GEO", "YEAR", "MONTH"]
+    source = OUTPUT / "seed-42"
+    observed = pd.read_csv(DATA, keep_default_na=False).groupby(key)
+    past = pd.read_parquet(source / "paths.parquet").query("origin == 51").groupby(key)
+    latest = pd.read_parquet(source / "latest.parquet").groupby(key)
+    fig, axes = plt.subplots(
+        4, 2, figsize=(9.6, 8.4), layout="constrained", sharex=True
     )
-    path = (
-        pd.read_parquet(OUTPUT / "seed-42" / "paths.parquet")
-        .query(COHORT)
-        .query("origin == 51")
-        .sort_values("day")
+    fig.suptitle(
+        "Completed batches at day 51                         Open batches at last observation",
+        fontsize=13,
+        weight="bold",
     )
-    history = observed[observed.IFIR_DAY <= 51]
-    fig, ax = plt.subplots(figsize=(8.4, 3.25), layout="constrained")
-    ax.axvspan(51, 120, color="#eef5f5")
-    ax.plot(
-        history.IFIR_DAY,
-        history.IFIR_RATE * 100,
-        color="#1e3448",
-        label="Available at issue",
+    for row, (label, product, segment, region, older, newer) in enumerate(BATCH_PAIRS):
+        for col, (date, forecasts) in enumerate([(older, past), (newer, latest)]):
+            batch = (product, segment, region, *date)
+            records = observed.get_group(batch).sort_values("IFIR_DAY")
+            path = forecasts.get_group(batch).sort_values("day")
+            origin = int(path.origin.iloc[0])
+            history = records.loc[records.IFIR_DAY <= origin]
+            future = records.loc[records.IFIR_DAY >= origin]
+            ax = axes[row, col]
+            ax.axvspan(origin, 120, color="#edf3f3")
+            ax.axvline(origin, color="#82969a", lw=0.8, ls=":")
+            ax.plot(history.IFIR_DAY, 100 * history.IFIR_RATE, color="#1e3448", lw=2)
+            ax.plot(future.IFIR_DAY, 100 * future.IFIR_RATE, color="#127266", lw=2)
+            ax.plot(
+                [origin, *path.day],
+                [100 * history.IFIR_RATE.iloc[-1], *(100 * path.LightGBM)],
+                color="#ac491b",
+                ls="--",
+                lw=2,
+            )
+            ax.set_title(
+                f"{label}  ·  {date[0]}-{date[1]:02d}", loc="left", fontsize=10
+            )
+            ax.text(
+                0.02,
+                0.94,
+                f"Issued day {origin}",
+                transform=ax.transAxes,
+                va="top",
+                fontsize=8,
+            )
+            ax.set(xlim=(0, 120), xticks=[0, 30, 60, 90, 120], ylim=(0, None))
+            ax.grid(axis="y", alpha=0.18)
+    for ax in axes[-1]:
+        ax.set_xlabel("Monitoring day")
+    fig.supylabel("Cumulative incidents per 100 devices")
+    fig.legend(
+        handles=[
+            Line2D([], [], color=color, ls=style, label=name)
+            for color, style, name in [
+                ("#1e3448", "-", "Available at issue"),
+                ("#127266", "-", "Later observations"),
+                ("#ac491b", "--", "LightGBM forecast"),
+            ]
+        ],
+        loc="outside lower center",
+        ncols=3,
+        frameon=False,
     )
-    for column, color, style, label in [
-        ("actual", "#127266", "-", "Later observations"),
-        ("LightGBM", "#a64618", "--", "LightGBM forecast"),
-    ]:
-        ax.plot(
-            [51, *path.day],
-            [history.IFIR_RATE.iloc[-1] * 100, *(path[column] * 100)],
-            color=color,
-            linestyle=style,
-            label=label,
-        )
-    ax.axvline(51, color="#677682", linewidth=1, linestyle=":")
-    ax.set(
-        xlim=(0, 120),
-        xticks=[0, 21, 51, 82, 110, 120],
-        xlabel="Monitoring day",
-        ylabel="Incidents per 100 devices",
-    )
-    ax.set_title(
-        "A day-51 forecast for one Chromebook batch", loc="left", weight="bold"
-    )
-    ax.legend(loc="upper left", frameon=False)
-    ax.grid(axis="y", alpha=0.18)
     save(fig, "forecast-example")
 
 
@@ -79,9 +127,13 @@ def comparison():
         "TiDE",
     ]
     values = (
-        metrics.pivot(index="model", columns="origin", values="mae_mean").loc[order] * 100
+        metrics.pivot(index="model", columns="origin", values="mae_mean").loc[order]
+        * 100
     )
-    spread = metrics.pivot(index="model", columns="origin", values="mae_std").loc[order] * 100
+    spread = (
+        metrics.pivot(index="model", columns="origin", values="mae_std").loc[order]
+        * 100
+    )
     fig, ax = plt.subplots(figsize=(8.6, 4.2), layout="constrained")
     colors = plt.get_cmap("Blues")
     scale = LogNorm(values.min().min(), values.max().max())
@@ -104,7 +156,9 @@ def comparison():
     )
     ax.set_xlabel("Last observed day at forecast issue")
     ax.set_title(
-        "MAE across seeds (mean ± SD)  ·  incidents per 100 devices", loc="left", weight="bold"
+        "MAE across seeds (mean ± SD)  ·  incidents per 100 devices",
+        loc="left",
+        weight="bold",
     )
     save(fig, "model-errors")
 
