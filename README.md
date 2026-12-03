@@ -19,7 +19,7 @@ Smart KPI forecasts the **Initial Field Incident Rate (IFIR)** for each product,
 
 [![Day-51 LightGBM forecast for an October 2021 commercial Chromebook batch in Asia Pacific. The forecast jumps above the observed rate at first, then ends below it.](docs/figures/forecast-example.png)](docs/figures/forecast-example.pdf)
 
-**Reading the example.** The dotted line marks the day the forecast was issued. LightGBM had seen only the navy history. The orange forecast anticipated an early rise, then leveled off near **0.18 incidents per 100 devices**. The batch continued to accumulate incidents and reached **0.31**. Click either figure in this guide for its vector PDF.
+**Reading the example.** The example uses seed 42. The dotted line marks the day the forecast was issued. LightGBM had seen only the navy history. The orange forecast anticipated an early rise, then leveled off near **0.18 incidents per 100 devices**. The batch continued to accumulate incidents and reached **0.31**. Click either figure in this guide for its vector PDF.
 
 | Batches in the extract | Historical forecasts issued | Current forecast delivery |
 |---:|---:|---:|
@@ -32,11 +32,10 @@ Smart KPI forecasts the **Initial Field Incident Rate (IFIR)** for each product,
 | Set up the CPU environment, train all six models and compare their day-120 predictions for the same open batch. | Run the six-model benchmark, test for future-data leakage, compare tree settings or reconstruct archived predictions. |
 | [Follow the five-step walkthrough →](docs/getting-started.md) | [Open the experiment guide →](docs/experiments.md) |
 
-After installing the dependencies, these two commands train and verify **LightGBM, XGBoost, CatBoost, DeepAR, TFT and TiDE** together:
+After installing the dependencies, this command trains and verifies **LightGBM, XGBoost, CatBoost, DeepAR, TFT and TiDE** at each of three seeds (17, 42 and 73):
 
 ```bash
-./run-local experiments/fixed_origin.py
-./run-local experiments/verify_fixed_origin.py
+./run-local experiments/multi_seed.py
 ```
 
 For a single model, follow the [individual training commands](docs/getting-started.md#individual-model-runs).
@@ -47,4 +46,6 @@ For a single model, follow the [individual training commands](docs/getting-start
 
 [![Heatmap of mean absolute error for six models and two persistence baselines at days 21, 51, 82 and 110. Lower values indicate smaller forecast errors.](docs/figures/model-errors.png)](docs/figures/model-errors.pdf)
 
-Each cell averages absolute error over the observed future batch-days available at that origin. **Lower is better**. At day 51, XGBoost scored **0.645** incidents per 100 devices and persistence scored **0.689**. By day 110, persistence scored **0.156** and XGBoost **0.271**. For this extract, the value of fitting a model depends in part on how much of the monitoring cycle remains. The day-120 endpoint errors are reported separately in `endpoint_metrics.csv`.
+Each cell shows mean absolute error in incidents per 100 devices, averaged equally across seeds 17, 42 and 73, with the sample standard deviation across those three fits. Lower is better. At day 51, XGBoost scored **0.6449 ± 0.0004**, persistence **0.6889 ± 0.0000**, and DeepAR **5.6298 ± 1.0918**. Seed variation measures sensitivity to training and forecast randomness on the same data. It does not measure uncertainty across new batches.
+
+[Per-seed scores](docs/reference/metrics_by_seed.csv) · [Mean and SD by origin](docs/reference/metrics_summary.csv) · [Day-120 endpoint results](docs/reference/endpoint_metrics_summary.csv)

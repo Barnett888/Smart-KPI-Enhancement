@@ -7,7 +7,8 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm
 import pandas as pd
 
-from fixed_origin import DATA, OUTPUT, ROOT
+from fixed_origin import DATA, ROOT
+from multi_seed import OUTPUT
 
 DEST = ROOT / "docs" / "figures"
 COHORT = 'YEAR == 2021 and MONTH == 10 and BU == "CHROMEBOOK" and SEGMENT2 == "COMMERCIAL" and GEO == "AP"'
@@ -25,7 +26,7 @@ def example():
         pd.read_csv(DATA, keep_default_na=False).query(COHORT).sort_values("IFIR_DAY")
     )
     path = (
-        pd.read_parquet(OUTPUT / "paths.parquet")
+        pd.read_parquet(OUTPUT / "seed-42" / "paths.parquet")
         .query(COHORT)
         .query("origin == 51")
         .sort_values("day")
@@ -66,7 +67,7 @@ def example():
 
 
 def comparison():
-    metrics = pd.read_csv(OUTPUT / "metrics.csv")
+    metrics = pd.read_csv(OUTPUT / "metrics_summary.csv")
     order = [
         "Persistence",
         "ConstrainedPersistence",
@@ -78,9 +79,10 @@ def comparison():
         "TiDE",
     ]
     values = (
-        metrics.pivot(index="model", columns="origin", values="mae").loc[order] * 100
+        metrics.pivot(index="model", columns="origin", values="mae_mean").loc[order] * 100
     )
-    fig, ax = plt.subplots(figsize=(7.8, 4.0), layout="constrained")
+    spread = metrics.pivot(index="model", columns="origin", values="mae_std").loc[order] * 100
+    fig, ax = plt.subplots(figsize=(8.6, 4.2), layout="constrained")
     colors = plt.get_cmap("Blues")
     scale = LogNorm(values.min().min(), values.max().max())
     ax.imshow(values, aspect="auto", norm=scale, cmap=colors)
@@ -89,7 +91,8 @@ def comparison():
             ax.text(
                 j,
                 i,
-                f"{value:.3f}",
+                f"{value:.3f} ± {spread.iloc[i, j]:.3f}",
+                fontsize=9,
                 ha="center",
                 va="center",
                 color="white" if scale(value) > 0.60 else "#152c40",
@@ -101,7 +104,7 @@ def comparison():
     )
     ax.set_xlabel("Last observed day at forecast issue")
     ax.set_title(
-        "Mean absolute error  ·  incidents per 100 devices", loc="left", weight="bold"
+        "MAE across seeds (mean ± SD)  ·  incidents per 100 devices", loc="left", weight="bold"
     )
     save(fig, "model-errors")
 

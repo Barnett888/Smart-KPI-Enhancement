@@ -2,12 +2,17 @@
 
 | To reproduce | Run from the checkout |
 |---|---|
-| All six models, tree ablations and persistence baselines | `./run-local experiments/fixed_origin.py` |
+| Published mean and sample SD across seeds 17, 42 and 73 | `./run-local experiments/multi_seed.py` |
+| Single seed, all six models, tree ablations and persistence baselines | `./run-local experiments/fixed_origin.py` |
 | Check the full forecast and its manifest | `./run-local experiments/verify_fixed_origin.py` |
 | Test whether future outcomes or input order affect predictions | `./run-local experiments/check_origin_inputs.py` |
 | Compare tree hyperparameters on a held-out cohort year | `./run-local experiments/tune_trees.py` |
 | Measure the value of recent incident timing at days 7, 14 and 30 | `./run-local experiments/batch_timing.py` |
 | Rebuild the archived comparisons and figures | `./run-local reproduce_archive.py` |
+
+The main benchmark computes metrics separately at each seed, using identical folds and scoring rows. Tree estimator initialization uses the base seed. Neural training and tree forecast perturbations use base seed plus cohort year in the backtest and the base seed for the final fit. The `*_by_seed.csv` files retain individual scores. The `*_summary.csv` files report mean and sample SD over the runs (denominator *n* − 1). The model forecasts for open batches remain available separately for each seed.
+
+The auxiliary tuning and timing experiments use fixed settings for randomness and report their own results. The archived predictions carry no independent seed replicates.
 
 The **tree tuning** command compares LightGBM, XGBoost and CatBoost with the same training cutoff, recursive forecasting code and observed validation targets. It ranks depth and iteration settings by mean absolute error across scored days and writes all candidates to `forecasts/tuning.csv`. Use `--year`, `--models`, `--depths` and `--iterations` to choose the comparison. The main benchmark retains its prespecified settings. Evaluate any choice made from this table on a later cohort.
 

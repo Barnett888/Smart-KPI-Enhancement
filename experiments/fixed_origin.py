@@ -51,7 +51,7 @@ def tree_features(static, day, volume, last, previous, oldest, count, include_la
     return np.column_stack(parts)
 
 
-def fit_tree(name, x, y, settings=None):
+def fit_tree(name, x, y, settings, tree_seed):
     from catboost import CatBoostRegressor
     from lightgbm import LGBMRegressor
     from xgboost import XGBRegressor
@@ -75,7 +75,7 @@ def fit_tree(name, x, y, settings=None):
     # Fixed common capacity. The archived settings were tuned on the entire extract.
     capacity = {"n_estimators": 128, "max_depth": 5, "learning_rate": 0.05}
     capacity.update(settings or {})
-    model = cls(random_state=SEED, **capacity, **options)
+    model = cls(random_state=tree_seed, **capacity, **options)
     model.fit(x, y)
     return model
 
@@ -102,7 +102,7 @@ def tree_matrix(rows, encoded, include_lags):
     return x
 
 
-def tree_paths(name, train, prefixes, meta, keys, origin, seed, settings=None):
+def tree_paths(name, train, prefixes, meta, keys, origin, seed, settings, tree_seed):
     columns = list(
         pd.get_dummies(meta.loc[train.batch.unique(), KEY].astype(str), dtype=float)
     )
@@ -128,7 +128,9 @@ def tree_paths(name, train, prefixes, meta, keys, origin, seed, settings=None):
     for include_lags in (True, False):
         x = tree_matrix(train, encoded, include_lags)
         mask = train.IFIR_DAY.to_numpy() > 0
-        model = fit_tree(name, x[mask], train.IFIR_RATE.to_numpy()[mask], settings)
+        model = fit_tree(
+            name, x[mask], train.IFIR_RATE.to_numpy()[mask], settings, tree_seed
+        )
         x_prefix = tree_matrix(prefix_rows, encoded[keys], include_lags)
         prefix_mask = prefixes.IFIR_DAY > 0
         residual = prefixes.loc[prefix_mask, "IFIR_RATE"].to_numpy() - model.predict(
@@ -256,7 +258,7 @@ def neural_paths(name, train, prefixes, meta, keys, origin, steps, seed):
     return np.column_stack(blocks)
 
 
-def run_year(raw, meta, year, models, steps, tree_settings=None):
+def run_year(raw, meta, year, models, steps, tree_settings=None, base_seed=SEED):
     cohort = raw[raw.YEAR == year]
     first_year = raw.YEAR.min()
     cutoff = pd.Timestamp(year=year, month=1, day=1) - pd.Timedelta(days=1)
@@ -281,12 +283,22 @@ def run_year(raw, meta, year, models, steps, tree_settings=None):
     ):
         raise ValueError("Fit contains rows later than forecast issuance")
     result = forecast_cases(
-        train, cohort, meta, cases, models, steps, SEED + year, tree_settings
+        train,
+        cohort,
+        meta,
+        cases,
+        models,
+        steps,
+        base_seed + year,
+        tree_settings,
+        base_seed,
     )
     return result, cutoff, len(train)
 
 
-def forecast_cases(train, cohort, meta, cases, models, steps, seed, tree_settings=None):
+def forecast_cases(
+    train, cohort, meta, cases, models, steps, seed, tree_settings=None, tree_seed=SEED
+):
     prefixes = (
         cases.merge(cohort, on="batch")
         .query("IFIR_DAY <= origin")
@@ -314,7 +326,15 @@ def forecast_cases(train, cohort, meta, cases, models, steps, seed, tree_setting
         if name in TREE_MODELS:
             preds.update(
                 tree_paths(
-                    name, train, prefixes, meta, keys, origin, seed, tree_settings
+                    name,
+                    train,
+                    prefixes,
+                    meta,
+                    keys,
+                    origin,
+                    seed,
+                    tree_settings,
+                    tree_seed,
                 )
             )
         else:
@@ -386,12 +406,14 @@ def summarize(frame, raw, models, output):
     pd.DataFrame(endpoint_metrics).to_csv(output / "endpoint_metrics.csv", index=False)
 
 
-def issue_latest(raw, meta, models, steps, output):
+def issue_latest(raw, meta, models, steps, output, base_seed):
     # Each incomplete batch starts exactly where its own recorded history ends.
     last = raw.groupby("batch").IFIR_DAY.max()
     cases = last[last < END].rename("origin").reset_index()
     cases["scenario"] = cases.index
-    latest = forecast_cases(raw, raw, meta, cases, models, steps, SEED)
+    latest = forecast_cases(
+        raw, raw, meta, cases, models, steps, base_seed, tree_seed=base_seed
+    )
     if len(latest) != int((END - last).sum()) or latest.actual.notna().any():
         raise ValueError("Incomplete latest forecast delivery")
     write_parquet(latest, output / "latest.parquet")
@@ -418,16 +440,25 @@ def main():
         "--steps", type=int, default=100, help="Neural optimizer steps per annual fit"
     )
     parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument(
+        "--seed", type=int, default=SEED, help="Base random seed (default 42)"
+    )
     args = parser.parse_args()
     if args.steps < 1 or len(set(args.models)) != len(args.models):
         parser.error("Use a positive step budget and distinct model names.")
     logging.getLogger("pytorch_lightning").setLevel(logging.ERROR)
     raw, meta = load_panel()
+    if not 0 <= args.seed <= 2**31 - 1 - int(raw.YEAR.max()):
+        parser.error(
+            "Seed must fit a nonnegative signed 32-bit integer after adding the cohort year."
+        )
     args.output.mkdir(parents=True, exist_ok=True)
     frames = []
     folds = {}
     for year in sorted(raw.YEAR.unique()):
-        frame, date, n = run_year(raw, meta, int(year), args.models, args.steps)
+        frame, date, n = run_year(
+            raw, meta, int(year), args.models, args.steps, base_seed=args.seed
+        )
         frames.append(frame)
         folds[str(year)] = {"training_as_of": str(date.date()), "training_rows": n}
     panel = pd.concat(frames, ignore_index=True).sort_values(["batch", "origin", "day"])
@@ -442,7 +473,7 @@ def main():
     ]
     write_parquet(panel, args.output / "paths.parquet")
     summarize(panel, raw, model_columns, args.output)
-    issue_latest(raw, meta, args.models, args.steps, args.output)
+    issue_latest(raw, meta, args.models, args.steps, args.output, args.seed)
     packages = [
         "numpy",
         "pandas",
@@ -461,7 +492,7 @@ def main():
         except metadata.PackageNotFoundError:
             pass
     manifest = {
-        "seed": SEED,
+        "seed": args.seed,
         "steps": args.steps,
         "models": args.models,
         "python": platform.python_version(),

@@ -25,15 +25,14 @@ Look for `No broken requirements found`. The launcher selects this checkout’s 
 ## 3 · Train all six models
 
 ```bash
-./run-local experiments/fixed_origin.py
-./run-local experiments/verify_fixed_origin.py
+./run-local experiments/multi_seed.py
 ```
 
-The default run fits each model for every historical cohort year and once more on the full observed extract for the open batches. Every model forecasts the same batch, origin and target-day combinations. The output also includes two persistence baselines and two ablations per tree model. Look for **484,409 historical forecast rows** and **8,615 outstanding days** in the verification summary.
+The published benchmark uses three independent base seeds (17, 42 and 73). The runner verifies each run, then reports the equally weighted mean and sample standard deviation of each metric across seeds. Within each seed it fits each model for every historical cohort year and once more on the full observed extract for the open batches. Every model forecasts the same batch, origin and target-day combinations. The output also includes two persistence baselines and two ablations per tree model. Look for **484,409 historical forecast rows** and **8,615 outstanding days** in the verification summary.
 
 ### Individual model runs
 
-To reproduce one model on its own, copy its command. Each writes to a separate directory. The neural models use the same 100 optimizer steps per fit as the full benchmark.
+To reproduce one model on its own at seed 42 (use `--seed` to change it), copy its command. Each writes to a separate directory. The neural models use the same 100 optimizer steps per fit as the full benchmark.
 
 | Model | Benchmark configuration | Standalone command |
 |---|---|---|
@@ -59,28 +58,28 @@ Run this after the combined benchmark. It prints the batch identifiers and the l
 import pandas as pd
 
 models = ["LightGBM", "XGBoost", "CatBoost", "DeepAR", "TFT", "TiDE"]
-latest = pd.read_parquet("forecasts/fixed_origin/latest.parquet")
+latest = pd.read_parquet("forecasts/multi_seed/seed-42/latest.parquet")
 batch = latest.loc[latest["day"].eq(120)].iloc[0]
 print(batch[["YEAR", "MONTH", "BU", "SEGMENT2", "GEO", "origin"]].to_string())
 print((batch[models].astype(float) * 100).rename("Incidents per 100 devices").to_string())
 PYTHON
 ```
 
-For the February 2025 commercial Chromebook batch in Asia Pacific, the last observation is day 110. The verified day-120 forecasts are:
+For the February 2025 commercial Chromebook batch in Asia Pacific, the last observation is day 110. The verified seed-42 day-120 forecasts are:
 
 | LightGBM | XGBoost | CatBoost | DeepAR | TFT | TiDE |
 |---:|---:|---:|---:|---:|---:|
 | 0.396373 | 0.394823 | 0.456578 | 0.318247 | 0.334940 | 0.314743 |
 
-These are forecasts in incidents per 100 devices. For accuracy, open `forecasts/fixed_origin/metrics.csv` for errors across observed future days or `endpoint_metrics.csv` for the day-120 errors of completed batches. Compare models within the same forecast origin.
+These are forecasts in incidents per 100 devices. For accuracy, open `forecasts/multi_seed/metrics_summary.csv` for errors across observed future days or `endpoint_metrics_summary.csv` for the day-120 errors of completed batches. Compare models within the same forecast origin.
 
 ## 5 · Check the published scores and redraw the figures
 
-The two small reference tables in [reference/](reference/) come from the verified six-model CPU run. On the pinned environment, check for exact agreement with both tables:
+The published [reference tables](reference/) include per-seed scores and their summaries. The original `metrics.csv` and `endpoint_metrics.csv` preserve the seed-42 comparison. Check both multi-seed summaries on the pinned CPU environment:
 
 ```bash
-diff -u docs/reference/metrics.csv forecasts/fixed_origin/metrics.csv
-diff -u docs/reference/endpoint_metrics.csv forecasts/fixed_origin/endpoint_metrics.csv
+diff -u docs/reference/metrics_summary.csv forecasts/multi_seed/metrics_summary.csv
+diff -u docs/reference/endpoint_metrics_summary.csv forecasts/multi_seed/endpoint_metrics_summary.csv
 ./run-local experiments/readme_figures.py
 ```
 
