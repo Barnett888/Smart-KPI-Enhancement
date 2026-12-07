@@ -25,7 +25,11 @@ def main():
     parser.add_argument("family", choices=["chronos2", "chronos3", "timesfm"])
     parser.add_argument("--fixed-ages", action="store_true",
                         help="Issue at days 30, 60 and 90 for the same year-end cohort.")
+    parser.add_argument("--figure-paths", action="store_true",
+                        help="Save seed-42 daily paths for the fixed-age chapter figure.")
     args = parser.parse_args()
+    if args.figure_paths:
+        args.fixed_ages = True
     output = OUT / "fixed-ages" if args.fixed_ages else OUT
     output.mkdir(parents=True, exist_ok=True)
     raw, _ = load_panel()
@@ -61,9 +65,9 @@ def main():
         encoder = snapshot_download("Qwen/Qwen3-Embedding-0.6B", revision=ENCODER_REVISION, local_files_only=True,
                                     allow_patterns=["*.json", "model.safetensors", "*.txt"], ignore_patterns=["*/*"])
 
-    for seed in (17, 42, 73):
+    for seed in ((42,) if args.figure_paths else (17, 42, 73)):
         perm = np.random.default_rng(seed + year).permutation(sorted(histories))
-        for percent in ([0] if args.family == "chronos3" else [0, 10, 50, 100]):
+        for percent in ([0] if args.figure_paths or args.family == "chronos3" else [0, 10, 50, 100]):
             name = {"timesfm": "TimesFM 2.5", "chronos2": "Chronos-2",
                     "chronos3": "Chronos-3 Small"}[args.family]
             name += ", " + (f"{percent}%" if percent else "zero-shot")
@@ -83,13 +87,21 @@ def main():
                 pipe = Chronos3Pipeline.from_pretrained(checkpoint, device_map="cuda")
                 pipe.text_encoder = Chronos3TextEncoder(pipe.model.text_config, device="cuda", model_id=encoder)
             parts, controls = [], {"matched": [], "text": []}
+            daily = []
             for s, group in groups:
                 ids = group.batch.to_numpy()
                 data = rates.loc[ids]
+                if args.figure_paths and args.family == "chronos3":
+                    panel = cohort[cohort.batch.isin(ids) & cohort.IFIR_DAY.le(s)]
+                    daily.append(run_origin(pipe, panel, s)["text"].rename("forecast").reset_index())
+                    continue
                 if args.family == "timesfm":
                     frame = forecast(pipe, data, origins=[s])
                 else:
                     frame = forecast(pipe, data, ids, seed, percent, origins=[s])
+                if args.figure_paths:
+                    daily.append(frame[["batch", "origin", "day", "forecast"]])
+                    continue
                 end = frame.loc[frame.day == END, ["batch", "origin", "day", "actual", "forecast"]].copy()
                 end["origin_rate"] = end.batch.map(data[s])
                 parts.append(end)
@@ -98,6 +110,10 @@ def main():
                     matched = run_origin(pipe, panel, s).xs(END, level="day")
                     for mode in controls:
                         controls[mode].append(end.assign(forecast=end.batch.map(matched[mode].droplevel("origin"))))
+            if args.figure_paths:
+                label = "Chronos-3 Small, text" if args.family == "chronos3" else name
+                pd.concat(daily).to_parquet(output / f"{label}_paths.parquet", index=False)
+                continue
             save(parts, name, seed, output)
             for mode, rows in controls.items():
                 if rows:

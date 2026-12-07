@@ -37,3 +37,13 @@ python experiments/year_end_foundations.py timesfm --fixed-ages
 python experiments/year_end_foundations.py chronos3 --fixed-ages
 ./run-local experiments/fixed_age_comparison.py summarize
 ```
+
+Figure 6.3 uses the following seed-42 path runs (one deterministic run for pooled increments). Run each foundation-model command in its own environment. The plot checks all ten models' day-120 values against the published fixed-age endpoints before selecting the four monthly median batches.
+
+```bash
+./run-local experiments/fixed_age_comparison.py figure-paths
+python experiments/year_end_foundations.py chronos2 --figure-paths
+python experiments/year_end_foundations.py timesfm --figure-paths
+python experiments/year_end_foundations.py chronos3 --figure-paths
+./run-local experiments/plot_year_end_paths.py
+```

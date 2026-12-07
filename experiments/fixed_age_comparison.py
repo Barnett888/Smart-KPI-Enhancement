@@ -14,7 +14,7 @@ CPU_MODELS = (*TREE_MODELS, *NEURAL_MODELS, "Pooled increments")
 COLUMNS = ["model", "seed", "batch", "origin", "origin_rate", "day", "actual", "forecast"]
 
 
-def forecast_cpu():
+def forecast_cpu(figure_paths=False):
     raw, meta = load_panel()
     train = raw[raw.report_date <= training_cutoff(raw, 2024)]
     cohort = raw[raw.YEAR == 2024]
@@ -25,7 +25,7 @@ def forecast_cpu():
     CACHE.mkdir(parents=True, exist_ok=True)
     for model in CPU_MODELS:
         pooled = model == "Pooled increments"
-        for seed in ((0,) if pooled else SEEDS):
+        for seed in ((0,) if pooled else (42,) if figure_paths else SEEDS):
             settings = {}
             steps = 0
             if not pooled:
@@ -45,6 +45,10 @@ def forecast_cpu():
             name = "PooledAgeProfile" if pooled else model
             frame = forecast_cases(train, cohort, meta, cases, [name], steps,
                                    seed + 2024, tree_seed=seed, **settings)
+            if figure_paths:
+                frame[["batch", "origin", "day", name]].rename(columns={name: "forecast"}).to_parquet(
+                    CACHE / f"{model}_paths.parquet", index=False)
+                continue
             end = frame.loc[frame.day.eq(END)].rename(columns={name: "forecast"})
             end.assign(model=model, seed=seed)[COLUMNS].to_csv(
                 CACHE / f"{model}_endpoints_{seed}.csv", index=False)
@@ -95,9 +99,9 @@ def summarize():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["forecast", "summarize"])
+    parser.add_argument("action", choices=["forecast", "figure-paths", "summarize"])
     args = parser.parse_args()
-    if args.action == "forecast":
-        forecast_cpu()
+    if args.action != "summarize":
+        forecast_cpu(figure_paths=args.action == "figure-paths")
     else:
         summarize()
