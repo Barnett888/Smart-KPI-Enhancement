@@ -47,3 +47,5 @@ python experiments/year_end_foundations.py timesfm --figure-paths
 python experiments/year_end_foundations.py chronos3 --figure-paths
 ./run-local experiments/plot_year_end_paths.py
 ```
+
+Rebuild the [RQ1 rank heat map](figures/issue_age_ranks.pdf) from the unrounded issue-age scores with `./run-local experiments/plot_issue_age_ranks.py`.
