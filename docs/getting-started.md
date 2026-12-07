@@ -75,16 +75,15 @@ For the February 2025 commercial Chromebook batch in Asia Pacific, the last obse
 
 These are forecasts in incidents per 100 devices. For accuracy, open `forecasts/multi_seed/metrics_summary.csv` for errors across observed future days or `endpoint_metrics_summary.csv` for the day-120 errors of completed batches. Compare models within the same forecast origin.
 
-## 5 · Check the published scores and redraw the figures
+## 5 · Check the published scores
 
 The published [reference tables](reference/) include per-seed scores and their summaries. The per-seed tables identify seed 42 explicitly. Check both multi-seed summaries on the pinned CPU environment:
 
 ```bash
 diff -u docs/reference/metrics_summary.csv forecasts/multi_seed/metrics_summary.csv
 diff -u docs/reference/endpoint_metrics_summary.csv forecasts/multi_seed/endpoint_metrics_summary.csv
-./run-local experiments/readme_figures.py
 ```
 
-An empty diff means the corresponding table matches. The figure command draws the batch example and six-model comparison from your run. To compare every forecast across two independent fits, follow the [exact replay instructions](experiments.md#forecast-files).
+An empty diff means the corresponding table matches. The [all-family figures](experiments.md#all-batches) also require the increment and foundation-model forecasts. To compare every forecast across two independent fits, follow the [exact replay instructions](experiments.md#forecast-files).
 
 [Return to the project](../README.md)

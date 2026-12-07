@@ -16,6 +16,21 @@ TREES = ["XGBoost", "CatBoost", "LightGBM"]
 NEURAL = ["TFT", "TiDE", "DeepAR"]
 INCREMENTS = ["PooledAgeProfile", "AgeProfile", "PrefixPace", "Persistence"]
 CHRONOS = ["Zero-shot", "10%", "50%", "100%"]
+TIMESFM = [f"TimesFM 2.5, {s}" for s in CHRONOS]
+C3 = ["Chronos-3 Small, Zero-shot", "Chronos-3 Small, matched", "Chronos-3 Small, text"]
+FAMILIES = [
+    ("Tree models", TREES),
+    ("Deep learning", NEURAL),
+    ("Chronos-2", CHRONOS),
+    ("TimesFM 2.5", TIMESFM),
+    ("Chronos-3 Small", C3),
+    ("Increment baselines", INCREMENTS),
+]
+DISPLAY = dict(zip(TIMESFM, CHRONOS)) | dict(zip(C3, ["Zero-shot", "Matched control", "IFIR text"])) | {
+    "PooledAgeProfile": "Pooled increments", "PrefixPace": "Prefix pace", "AgeProfile": "Age profile"
+}
+COLORS = ["#00739c", "#ba501f", "#814b90", "#4d7928"]
+STYLES = ["--", "-.", ":", (0, (6, 2, 1, 2))]
 OUT = ROOT / "docs/batch-results"
 
 
@@ -61,16 +76,21 @@ def collect():
             score(name, data[name], seed, seed == 42)
     for percent, name in zip((0, 10, 50, 100), CHRONOS):
         for seed in (17,) if percent == 0 else (17, 42, 73):
-            parts = [
-                pd.read_parquet(
-                    ROOT / f"forecasts/chronos_adaptation/{y}-{percent}-{seed}.parquet",
-                    columns=INDEX + ["forecast", "actual"],
-                )
-                for y in sorted(base.YEAR.unique())
-            ]
-            run = pd.concat(parts).set_index(INDEX).sort_index()
-            pd.testing.assert_series_equal(run.actual, base.actual)
-            score(name, run.forecast, seed, seed == 42 or percent == 0)
+            for folder, label in [("chronos_adaptation", name), ("timesfm_adaptation", f"TimesFM 2.5, {name}")]:
+                parts = [
+                    pd.read_parquet(
+                        ROOT / f"forecasts/{folder}/{y}-{percent}-{seed}.parquet",
+                        columns=INDEX + ["forecast", "actual"],
+                    )
+                    for y in sorted(base.YEAR.unique())
+                ]
+                run = pd.concat(parts).set_index(INDEX).sort_index()
+                pd.testing.assert_series_equal(run.actual, base.actual)
+                score(label, run.forecast, seed, seed == 42 or percent == 0)
+    c3 = pd.read_parquet(ROOT / "forecasts/chronos3_small/text_paths.parquet").set_index(INDEX).sort_index()
+    pd.testing.assert_series_equal(c3.actual, base.actual, check_exact=True)
+    for name, column in zip(C3, ("published", "matched", "text")):
+        score(name, c3[column], 17, True)
     scores = (
         pd.concat(results)
         .groupby(["batch", "origin", "model"])[
@@ -87,37 +107,21 @@ def collect():
 
 
 def atlas(plotted, index, years):
-    groups = [
-        CHRONOS,
-        ["PooledAgeProfile", *TREES],
-        ["Persistence", "AgeProfile", "PrefixPace", *NEURAL],
-    ]
-    display = {
-        "PooledAgeProfile": "Pooled increments",
-        "PrefixPace": "Prefix pace",
-        "AgeProfile": "Age profile",
-    }
-    titles = [
-        "Chronos-2 training setting",
-        "Pooled increments and trees",
-        "Other baselines",
-    ]
-    colors = ["#00716a", "#955481", "#2565a0", "#b85b21", "#4c6372", "#857313"]
-    styles = ["--", "-.", ":", "-", (0, (4, 2, 1, 2)), (0, (6, 2))]
+    groups = [names for _, names in FAMILIES]
     for year, batches in index.groupby("YEAR"):
         if years and year not in years:
             continue
         directory = OUT / f"batches-{year}.pdf"
-        fig, axes = plt.subplots(4, 3, figsize=(11.7, 8.3))
+        fig, axes = plt.subplots(4, len(groups), figsize=(16.5, 9))
         fig.subplots_adjust(
-            left=0.077, right=0.982, bottom=0.085, top=0.815, hspace=0.50, wspace=0.32
+            left=0.055, right=0.982, bottom=0.085, top=0.815, hspace=0.50, wspace=0.32
         )
         title = fig.text(0.025, 0.968, "", fontsize=16, weight="bold")
         subtitle = fig.text(0.025, 0.928, "", fontsize=10)
         fig.text(
             0.025,
             0.021,
-            "Rates in incidents per 100 devices. Black = recorded IFIR. Curves start at the last known rate. Fitted models shown at seed 42.",
+            "Rates in incidents per 100 devices. Black with dots = recorded IFIR; the line ends at the last observation. Scales vary by panel. Curves start at the last known rate. Fitted models shown at seed 42.",
             fontsize=9,
         )
         lines = {}
@@ -128,12 +132,12 @@ def atlas(plotted, index, years):
                     (lines[i, j, name],) = ax.plot(
                         [],
                         [],
-                        color=colors[k],
-                        ls=styles[k],
+                        color=COLORS[k],
+                        ls=STYLES[k],
                         lw=1.1,
-                        label=display.get(name, name),
+                        label=DISPLAY.get(name, name),
                     )
-                (lines[i, j, "actual"],) = ax.plot([], [], color="#12181e", lw=1.45)
+                (lines[i, j, "actual"],) = ax.plot([], [], color="#12181e", lw=1.8, marker=".", markevery=6, ms=3)
                 ax.grid(axis="y", alpha=0.18)
                 ax.tick_params(labelsize=8)
                 ax.spines[["top", "right"]].set_visible(False)
@@ -143,14 +147,14 @@ def atlas(plotted, index, years):
                 if i == 3:
                     ax.set_xlabel("Monitoring day", fontsize=8)
             fig.text(
-                [0.077, 0.403, 0.729][j], 0.885, titles[j], fontsize=10, weight="bold"
+                axes[0,j].get_position().x0, 0.885, FAMILIES[j][0], fontsize=10, weight="bold"
             )
             handles = [lines[0, j, n] for n in names]
             fig.legend(
                 handles=handles,
                 loc="upper left",
-                bbox_to_anchor=([0.073, 0.399, 0.725][j], 0.88),
-                ncols=3 if len(names) > 4 else 2,
+                bbox_to_anchor=(axes[0,j].get_position().x0, 0.88),
+                ncols=2,
                 fontsize=7,
                 frameon=False,
                 handlelength=1.5,
@@ -222,7 +226,7 @@ def main():
     assert np.array_equal(
         support.scored_days, [index.at[b, "last_day"] - s for b, s in expected]
     )
-    assert scores.groupby(level=["batch", "origin"]).size().eq(14).all()
+    assert scores.groupby(level=["batch", "origin"]).size().eq(sum(len(names) for _, names in FAMILIES)).all()
     index.to_csv(OUT / "index.csv")
     result = scores.join(support, on=["batch", "origin"]).join(index, on="batch")
     result.to_csv(

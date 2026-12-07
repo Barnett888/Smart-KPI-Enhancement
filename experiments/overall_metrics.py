@@ -47,6 +47,9 @@ def main():
     check_delivered_path(chronos3)
     chronos3_name = "Chronos-3 Small, Zero-shot"
     score(chronos3, "forecast", chronos3_name)
+    text_paths = pd.read_parquet(runs / "chronos3_small/text_paths.parquet").set_index(KEY).sort_index()
+    for column in ("matched", "text"):
+        score(text_paths, column, f"Chronos-3 Small, {column}")
     score(base, "PooledAgeProfile", "PooledAgeProfile")
     for seed in (17, 42, 73):
         data = pd.read_parquet(runs / f"multi_seed/seed-{seed}/paths.parquet").set_index(KEY).sort_index()
@@ -62,8 +65,7 @@ def main():
                     check_delivered_path(run)
                 score(run, "forecast", prefix + setting)
     result = pd.DataFrame(rows).groupby(["period", "model"]).mean().sort_values(["period", "mae"])
-    endpoint = result.loc["day_120"].drop(index=chronos3_name)
-    endpoint = endpoint.loc[~endpoint.index.str.startswith("TimesFM")]
+    endpoint = result.loc["day_120"]
     reference = pd.read_csv(ROOT / "docs/batch-results/summary.csv").set_index("model").loc[endpoint.index]
     np.testing.assert_allclose(endpoint.mae, reference.day120_mae / 100, rtol=1e-7)
     result.to_csv(ROOT / "docs/reference/overall_metrics.csv")
