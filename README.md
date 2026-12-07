@@ -15,4 +15,4 @@ RQ1 also forecasts the same day-120 outcomes after monitoring days 30, 60 and 90
 
 The [CPU environment setup](docs/getting-started.md) and [earlier four-origin experiment record](docs/experiments.md) remain available.
 
-[RQ3 pooling ablation](docs/year-end.md#rq3-pooling-ablation) compares the historical profile, batch-specific ratio and partial pooling on three annual cohorts.
+[RQ3 pooling ablation](docs/year-end.md#rq3-pooling-ablation) removes the historical age profile, batch adjustment and shrinkage one at a time on three annual cohorts.

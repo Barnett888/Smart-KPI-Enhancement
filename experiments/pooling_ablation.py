@@ -1,4 +1,4 @@
-"""Paired ablation of the batch multiplier in day-120 IFIR forecasts."""
+"""Paired component ablations in day-120 IFIR forecasts."""
 import numpy as np
 import pandas as pd
 
@@ -6,14 +6,16 @@ from forecast_panel import COMPARISON_AGES, END, ROOT, load_panel, training_cuto
 
 REFERENCE = ROOT / "docs/reference/year_end"
 OUTPUT = ROOT / "docs/reference/pooling_ablation"
-MODELS = ("historical", "batch_ratio", "partial")
+MODELS = ("flat_age", "historical", "batch_ratio", "partial")
 
 
-def fit_profile(train):
+def fit_profile(train, *, flat_age=False):
     daily = train.assign(incidents=train.groupby("batch").CUM_FAILED_QTY.diff()).dropna(subset=["incidents"])
     exposure = daily.groupby("IFIR_DAY").agg(incidents=("incidents", "sum"), devices=("VOLUME", "sum"))
     fallback = exposure.incidents.sum() / exposure.devices.sum()
     rates = (exposure.incidents / exposure.devices).reindex(range(1, END + 1), fill_value=fallback)
+    if flat_age:
+        rates[:] = fallback
     cumulative = np.r_[0., rates.cumsum()]
     totals = daily.groupby("batch").agg(n=("incidents", "sum"), volume=("VOLUME", "first"), age=("IFIR_DAY", "max"))
     expected = totals.volume * cumulative[totals.age]
@@ -27,6 +29,7 @@ def forecast(raw, year):
     cutoff = training_cutoff(raw, year)
     train = raw.loc[raw.report_date <= cutoff]
     cumulative, variance = fit_profile(train)
+    flat, flat_variance = fit_profile(train, flat_age=True)
     cohort = raw[raw.YEAR == year]
     cases = year_end_cases(cohort, year).set_index("batch")
     records = cohort.set_index(["batch", "IFIR_DAY"])
@@ -41,10 +44,14 @@ def forecast(raw, year):
         weight = variance * expected / (1 + variance * expected)
         ratio = n.div(expected.where(expected > 0)).fillna(1.)
         partial = (1 + variance * n) / (1 + variance * expected)
+        flat_expected = prefix.VOLUME * flat[age]
+        flat_multiplier = (1 + flat_variance * n) / (1 + flat_variance * flat_expected)
         future = cumulative[END] - cumulative[age]
         assert ((expected > 0) | (n == 0)).all()
         rows = pd.DataFrame(dict(year=year, cutoff=cutoff.date(), setup=setup if isinstance(setup, str) else f"Day {setup}",
                                  age=age, expected=expected, observed_additions=n, variance=variance, weight=weight,
+                                 flat_expected=flat_expected, flat_variance=flat_variance,
+                                 flat_age=prefix.IFIR_RATE + flat_multiplier * (flat[END] - flat[age]),
                                  historical=prefix.IFIR_RATE + future, batch_ratio=prefix.IFIR_RATE + ratio * future,
                                  partial=prefix.IFIR_RATE + partial * future))
         assert np.isfinite(rows[list(MODELS)]).all().all()
@@ -72,7 +79,7 @@ def summarize(rows):
             draws = rng.integers(len(g), size=(5000, len(g)))
             for k, model in enumerate(MODELS):
                 err = errors[:, k]
-                diff = abs(errors[:, -1]) - abs(err)
+                diff = abs(g.partial.to_numpy() - truth) - abs(err)
                 ci = np.quantile(diff[draws].mean(axis=1), [.025,.975])
                 positive = truth > 0
                 summaries.append(dict(year=year, setup=setup, stratum=label, model=model,
