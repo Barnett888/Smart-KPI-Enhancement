@@ -14,7 +14,7 @@ REVISION = "1d952420fba87f3c6dee4f240de0f1a0fbc790e3"
 OUT = ROOT / "forecasts/timesfm_adaptation"
 
 
-def adapt(model, histories, ids, seed):
+def adapt(model, histories, ids, seed, origins=ORIGINS):
     """Train the backbone and short-horizon quantiles on one split per history."""
     rng = np.random.default_rng(seed)
     order = rng.permutation(ids)
@@ -28,7 +28,7 @@ def adapt(model, histories, ids, seed):
         prefix, targets = [], []
         for batch in order[start:start + 16]:
             series = histories[batch]
-            splits = [s + 1 for s in ORIGINS if s + 1 < len(series)]
+            splits = [s + 1 for s in origins if s + 1 < len(series)]
             split = int(rng.choice(splits)) if splits else len(series) // 2
             prefix.append(series[:split])
             targets.append(series[split:])
@@ -63,9 +63,9 @@ def adapt(model, histories, ids, seed):
 
 
 @torch.inference_mode()
-def forecast(pipe, rates):
+def forecast(pipe, rates, origins=ORIGINS):
     pieces = []
-    for s in ORIGINS:
+    for s in origins:
         group = rates.dropna(subset=[s])
         context = group.loc[:, :s].to_numpy()
         assert np.isfinite(context).all()

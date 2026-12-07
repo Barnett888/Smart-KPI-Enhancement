@@ -53,7 +53,11 @@ def main():
     )
     parser.add_argument("--optuna", action="store_true", help="Run the expanded adaptive search")
     parser.add_argument("--trials", type=int, default=15, help="Optuna trials per model")
+    parser.add_argument("--year-end", action="store_true",
+                        help="Tune and test on day 120, forecasting once per open batch on December 31")
     args = parser.parse_args()
+    if args.year_end and not args.optuna:
+        parser.error("--year-end requires the Optuna study (--optuna)")
     if min(args.depths + args.iterations) < 1:
         parser.error("Depths and iterations must be positive.")
     raw, meta = load_panel()
@@ -96,7 +100,7 @@ def main():
         for name in models:
             run_study(raw, meta, name, year, args.test_year, args.seeds, args.trials,
                       benchmark, suggest, lambda p: {"steps": 0, "tree_settings": p},
-                      args.output.with_stem(f"{args.output.stem}_{name}"))
+                      args.output.with_stem(f"{args.output.stem}_{name}"), year_end=args.year_end)
         return
     results = []
     for depth, iterations in product(

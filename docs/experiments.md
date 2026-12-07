@@ -1,4 +1,6 @@
-# Experiments and forecast files
+# Earlier four-origin experiments and forecast files
+
+The current thesis uses the [single year-end forecast protocol](year-end.md). The commands and scores below reproduce the earlier four-origin benchmark.
 
 | To reproduce | Run from the checkout |
 |---|---|

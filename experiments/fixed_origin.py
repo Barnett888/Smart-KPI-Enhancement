@@ -14,22 +14,25 @@ import pandas as pd
 
 from forecast_panel import (
     BLOCK, DATA, END, INCREMENT_MODELS, KEY, NEURAL_MODELS, ORIGINS, OUTPUT,
-    ROOT, SEED, TREE_MODELS, WINDOW, load_panel, training_cutoff,
+    ROOT, SEED, TREE_MODELS, WINDOW, load_panel, training_cutoff, year_end_cases,
 )
 from train_neural import neural_paths
 from train_trees import fit_tree, tree_features, tree_matrix, tree_paths
 
 
-def run_year(raw, meta, year, models, steps, tree_settings=None, base_seed=SEED, neural_settings=None):
+def run_year(raw, meta, year, models, steps, tree_settings=None, base_seed=SEED, neural_settings=None, year_end=False):
     cohort = raw[raw.YEAR == year]
     cutoff = training_cutoff(raw, year)
     train = raw[raw.report_date <= cutoff]
-    last_age = cohort.groupby("batch").IFIR_DAY.max()
-    cases = pd.DataFrame(
-        [(b, o) for b, t in last_age.items() for o in ORIGINS if o <= t],
-        columns=["batch", "origin"],
-    )
-    cases["scenario"] = cases.index
+    if year_end:
+        cases = year_end_cases(cohort, year)
+    else:
+        last_age = cohort.groupby("batch").IFIR_DAY.max()
+        cases = pd.DataFrame(
+            [(b, o) for b, t in last_age.items() for o in ORIGINS if o <= t],
+            columns=["batch", "origin"],
+        )
+        cases["scenario"] = cases.index
     at_origin = cases.merge(
         cohort,
         left_on=["batch", "origin"],
@@ -63,7 +66,7 @@ def increment_paths(name, train, prefixes, origin):
     observed_change = (
         (last.CUM_FAILED_QTY - first.CUM_FAILED_QTY) / last.VOLUME
     ).to_numpy()
-    pace = observed_change / origin
+    pace = np.divide(observed_change, origin, out=np.zeros_like(observed_change), where=origin > 0)
     days = np.minimum(origin[:, None] + np.arange(1, END - origin.min() + 1), END)
     increase = pace[:, None] * (days - origin[:, None])
     if name in ("AgeProfile", "PooledAgeProfile"):

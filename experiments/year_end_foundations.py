@@ -1,0 +1,106 @@
+"""Forecast the held-out year-end cohort using fixed foundation-model settings."""
+import argparse
+import gc
+import math
+
+import numpy as np
+import pandas as pd
+import torch
+from huggingface_hub import snapshot_download
+
+from forecast_panel import END, ROOT, load_panel, training_cutoff, year_end_cases
+
+OUT = ROOT / ".cache/year-end"
+
+
+def save(parts, model, seed):
+    result = pd.concat(parts, ignore_index=True)
+    if result.batch.duplicated().any() or not np.isfinite(result.forecast).all():
+        raise ValueError("Invalid day-120 forecasts")
+    result.assign(model=model, seed=seed).to_csv(OUT / f"{model}_endpoints_{seed}.csv", index=False)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("family", choices=["chronos2", "chronos3", "timesfm"])
+    args = parser.parse_args()
+    OUT.mkdir(parents=True, exist_ok=True)
+    raw, _ = load_panel()
+    year = 2024
+    cohort = raw[raw.YEAR == year]
+    cases = year_end_cases(cohort, year)
+    rates = cohort.pivot(index="batch", columns="IFIR_DAY", values="IFIR_RATE")
+    histories = {i: g.IFIR_RATE.to_numpy(dtype="float32")
+                 for i, g in raw[raw.report_date <= training_cutoff(raw, year)].groupby("batch")
+                 if len(g) >= 2}
+    groups = list(cases.groupby("origin"))
+    origins = sorted(cases.origin.unique())
+    torch.set_num_threads(4)
+    torch.set_float32_matmul_precision("high")
+    if args.family == "timesfm":
+        import timesfm
+        from timesfm_adaptation import REVISION, adapt, forecast
+        checkpoint = snapshot_download("google/timesfm-2.5-200m-pytorch", revision=REVISION, local_files_only=True)
+    elif args.family == "chronos2":
+        from chronos import Chronos2Pipeline
+        from chronos_adaptation import MODEL_REVISION, fine_tune, forecast
+        checkpoint = snapshot_download("amazon/chronos-2", revision=MODEL_REVISION, local_files_only=True)
+    else:
+        from chronos import Chronos3Pipeline
+        from chronos3_text import Chronos3TextEncoder, ENCODER_REVISION, run_origin
+        from chronos3_zero_shot import MODEL_REVISION
+        from chronos_adaptation import forecast
+        checkpoint = snapshot_download("amazon/chronos-3-small", revision=MODEL_REVISION, local_files_only=True,
+                                       allow_patterns=["config.json", "model.safetensors"])
+        encoder = snapshot_download("Qwen/Qwen3-Embedding-0.6B", revision=ENCODER_REVISION, local_files_only=True,
+                                    allow_patterns=["*.json", "model.safetensors", "*.txt"], ignore_patterns=["*/*"])
+
+    for seed in (17, 42, 73):
+        perm = np.random.default_rng(seed + year).permutation(sorted(histories))
+        for percent in ([0] if args.family == "chronos3" else [0, 10, 50, 100]):
+            name = {"timesfm": "TimesFM 2.5", "chronos2": "Chronos-2",
+                    "chronos3": "Chronos-3 Small"}[args.family]
+            name += ", " + (f"{percent}%" if percent else "zero-shot")
+            torch.manual_seed(seed + year)
+            selected = perm[:math.ceil(len(perm) * percent / 100)]
+            if args.family == "timesfm":
+                pipe = timesfm.TimesFM_2p5_200M_torch.from_pretrained(checkpoint, torch_compile=False)
+                pipe.compile(timesfm.ForecastConfig(max_context=128, max_horizon=128, per_core_batch_size=32,
+                                                    force_flip_invariance=False, infer_is_positive=False))
+                if percent:
+                    adapt(pipe.model, histories, selected, seed + year, origins=origins)
+            elif args.family == "chronos2":
+                pipe = Chronos2Pipeline.from_pretrained(checkpoint, device_map="cuda")
+                if percent:
+                    fine_tune(pipe, histories, selected, seed + year, "cuda", origins=origins)
+            else:
+                pipe = Chronos3Pipeline.from_pretrained(checkpoint, device_map="cuda")
+                pipe.text_encoder = Chronos3TextEncoder(pipe.model.text_config, device="cuda", model_id=encoder)
+            parts, controls = [], {"matched": [], "text": []}
+            for s, group in groups:
+                ids = group.batch.to_numpy()
+                data = rates.loc[ids]
+                if args.family == "timesfm":
+                    frame = forecast(pipe, data, origins=[s])
+                else:
+                    frame = forecast(pipe, data, ids, seed, percent, origins=[s])
+                end = frame.loc[frame.day == END, ["batch", "origin", "day", "actual", "forecast"]].copy()
+                end["origin_rate"] = end.batch.map(data[s])
+                parts.append(end)
+                if args.family == "chronos3":
+                    panel = cohort[cohort.batch.isin(ids) & cohort.IFIR_DAY.le(s)]
+                    matched = run_origin(pipe, panel, s).xs(END, level="day")
+                    for mode in controls:
+                        controls[mode].append(end.assign(forecast=end.batch.map(matched[mode].droplevel("origin"))))
+            save(parts, name, seed)
+            for mode, rows in controls.items():
+                if rows:
+                    save(rows, "Chronos-3 Small, " + mode, seed)
+            print(name, seed, len(cases), flush=True)
+            del pipe
+            gc.collect()
+            torch.cuda.empty_cache()
+
+
+if __name__ == "__main__":
+    main()

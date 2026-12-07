@@ -16,6 +16,8 @@ def main():
     parser.add_argument("--seeds", type=int, nargs="+", default=DEFAULT_SEEDS)
     parser.add_argument("--trials", type=int, default=15)
     parser.add_argument("--output-dir", type=Path, default=ROOT / "forecasts/tuning")
+    parser.add_argument("--year-end", action="store_true",
+                        help="Tune and test on day 120, forecasting once per open batch on December 31")
     args = parser.parse_args()
     raw, meta = load_panel()
     validate_design(raw, args.year, args.test_year, args.seeds, args.trials)
@@ -38,7 +40,7 @@ def main():
 
         run_study(raw, meta, name, args.year, args.test_year, args.seeds, args.trials,
                   benchmark, suggest, lambda p: {"steps": p["steps"], "neural_settings": p},
-                  args.output_dir / f"{name}.csv")
+                  args.output_dir / f"{name}.csv", year_end=args.year_end)
 
 
 if __name__ == "__main__":

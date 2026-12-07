@@ -1,0 +1,25 @@
+# December 31 endpoint evaluation
+
+The validation cohort contains the 170 product batches under observation on December 31, 2022. Training records end December 31, 2021. After selection, refit through December 31, 2023 and forecast once for each of the 172 batches still under observation on December 31, 2024. The monthly records use delivery month-end as day zero. September, October, November and December deliveries are therefore observed through days 92, 61, 31 and 0. The respective test counts are 44, 41, 43 and 44.
+
+Only the day-120 recorded IFIR enters selection and scoring. Each batch has equal weight even when its remaining horizon is longer. December batches remain eligible: trees fill missing lag values with the day-zero rate and use zero prefix correction, neural models left-pad the initial context with that rate, and the pooled model starts with its population multiplier of one.
+
+## Reproduction
+
+Run at the repository root. The CPU benchmark environment includes Optuna. Each 15-trial TPE study evaluates the same three seeds (17, 42 and 73). The original configuration is the first trial.
+
+```bash
+./run-local experiments/tune_trees.py --optuna --year-end --year 2022 --test-year 2024 --output .cache/year-end/tree.csv
+./run-local experiments/tune_neural.py --year-end --year 2022 --test-year 2024 --output-dir .cache/year-end
+```
+
+Run the following GPU experiments in their respective environments (Chronos Forecasting 2.3.2, TimesFM 3.0.2 and Chronos Forecasting 3.0.0). The pinned model files must be cached locally. For Chronos-3 text, also cache the pinned Qwen encoder. The fine-tuning fractions use nested samples of available historical batches and a fixed schedule. Zero-shot and adapted settings are evaluated at all three seeds.
+
+```bash
+python experiments/year_end_foundations.py chronos2
+python experiments/year_end_foundations.py timesfm
+python experiments/year_end_foundations.py chronos3
+./run-local experiments/year_end_report.py
+```
+
+The report verifies the batch IDs, observed history lengths, forecast coverage and recorded endpoints against the raw data, then checks the selected tree and neural scores against the tuning logs. It fits the deterministic pooled model once. Outputs include the [endpoint predictions](reference/year_end/endpoints.parquet), [trial scores and hyperparameters](reference/year_end/tuning.csv), [scores by seed](reference/year_end/metrics_by_seed.csv) and [seed-averaged metrics](reference/year_end/metrics.csv). RPE is signed and uses positive observed endpoints.

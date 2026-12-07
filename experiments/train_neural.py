@@ -66,6 +66,15 @@ def neural_paths(name, train, prefixes, meta, keys, origin, steps, seed, setting
         columns={"scenario": "unique_id", "IFIR_DAY": "ds", "IFIR_RATE": "y"}
     )[["unique_id", "ds", "y"]]
     ctx = ctx.groupby("unique_id", sort=True).tail(WINDOW)
+    # For short histories extend the first known rate to the left of day zero.
+    short = ctx.groupby("unique_id").size()
+    padding = []
+    for series, length in short[short < WINDOW].items():
+        first = ctx.loc[ctx.unique_id.eq(series)].iloc[0]
+        padding.append(pd.DataFrame({"unique_id": series, "ds": np.arange(length - WINDOW, 0),
+                                     "y": first.y}))
+    if padding:
+        ctx = pd.concat([*padding, ctx]).sort_values(["unique_id", "ds"])
     prediction_static = (
         static.loc[keys].reset_index(drop=True).rename_axis("unique_id").reset_index()
     )

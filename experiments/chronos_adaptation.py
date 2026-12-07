@@ -16,7 +16,7 @@ from huggingface_hub import snapshot_download
 MODEL_REVISION = "29ec3766d36d6f73f0696f85560a422f50e8498c"
 
 
-def fine_tune(pipe, histories, ids, seed, device):
+def fine_tune(pipe, histories, ids, seed, device, origins=ORIGINS):
     """One shuffled pass over complete selected histories, one split per batch."""
     rng = np.random.default_rng(seed)
     order = rng.permutation(ids)
@@ -29,7 +29,7 @@ def fine_tune(pipe, histories, ids, seed, device):
         inputs, targets = [], []
         for batch in order[start : start + 16]:
             rate = histories[batch]
-            splits = [s + 1 for s in ORIGINS if s + 1 < len(rate)]
+            splits = [s + 1 for s in origins if s + 1 < len(rate)]
             split = int(rng.choice(splits)) if splits else len(rate) // 2
             inputs.append(torch.from_numpy(rate[:split].copy()))
             targets.append(torch.from_numpy(rate[split:].copy()))
@@ -56,9 +56,9 @@ def fine_tune(pipe, histories, ids, seed, device):
 
 
 @torch.inference_mode()
-def forecast(pipe, rates, ids, seed, percent):
+def forecast(pipe, rates, ids, seed, percent, origins=ORIGINS):
     frames = []
-    for s in ORIGINS:
+    for s in origins:
         group = rates.loc[ids].dropna(subset=[s])
         history = group.loc[:, :s].to_numpy()
         if not np.isfinite(history).all():

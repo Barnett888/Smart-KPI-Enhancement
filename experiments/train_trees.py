@@ -82,7 +82,7 @@ def tree_paths(name, train, prefixes, meta, keys, origin, seed, settings, tree_s
     buffers = []
     for lag in range(3):
         buffers.append(
-            prefixes.loc[prefixes.IFIR_DAY == prefixes.origin - lag]
+            prefixes.loc[prefixes.IFIR_DAY == (prefixes.origin - lag).clip(lower=0)]
             .sort_values("scenario")
             .IFIR_RATE.to_numpy()
         )
@@ -95,16 +95,19 @@ def tree_paths(name, train, prefixes, meta, keys, origin, seed, settings, tree_s
         )
         x_prefix = tree_matrix(prefix_rows, encoded[keys], include_lags)
         prefix_mask = prefixes.IFIR_DAY > 0
-        residual = prefixes.loc[prefix_mask, "IFIR_RATE"].to_numpy() - model.predict(
-            x_prefix[prefix_mask]
-        )
-        bias = (
-            pd.Series(residual)
-            .groupby(prefixes.loc[prefix_mask, "scenario"].to_numpy())
-            .mean()
-            .clip(lower=0)
-            .to_numpy()
-        )
+        bias = np.zeros(len(keys))
+        if prefix_mask.any():
+            residual = prefixes.loc[prefix_mask, "IFIR_RATE"].to_numpy() - model.predict(
+                x_prefix[prefix_mask]
+            )
+            bias = (
+                pd.Series(residual)
+                .groupby(prefixes.loc[prefix_mask, "scenario"].to_numpy())
+                .mean()
+                .clip(lower=0)
+                .reindex(last_rows.scenario, fill_value=0.0)
+                .to_numpy()
+            )
         for noise_enabled in (True, False) if include_lags else (False,):
             rng = np.random.default_rng(seed)
             lags = np.vstack(buffers).copy()

@@ -46,3 +46,15 @@ def training_cutoff(raw, year):
     if year == raw.YEAR.min():
         return raw.report_date.min() + pd.Timedelta(days=min(ORIGINS))
     return pd.Timestamp(year=int(year), month=1, day=1) - pd.Timedelta(days=1)
+
+
+def year_end_cases(cohort, year):
+    """One issue day per delivered batch still under monitoring on December 31."""
+    snapshot = pd.Timestamp(year=int(year), month=12, day=31)
+    rows = cohort.loc[cohort.report_date.eq(snapshot) & cohort.IFIR_DAY.lt(END)]
+    cases = rows[["batch", "IFIR_DAY"]].rename(columns={"IFIR_DAY": "origin"})
+    cases = cases.sort_values("batch").reset_index(drop=True)
+    if cases.empty or cases.batch.duplicated().any():
+        raise ValueError("Expected one available observation per open year-end batch")
+    cases["scenario"] = cases.index
+    return cases
