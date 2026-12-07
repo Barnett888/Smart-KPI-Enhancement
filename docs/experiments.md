@@ -124,6 +124,26 @@ python experiments/chronos_report.py
 
 The first command writes forecasts and exact training membership to `forecasts/chronos_adaptation`. Completed fold outputs are reused. Use a fresh `--output` directory (and matching report `--input`) to repeat the experiment from scratch. The second command checks reference targets, forecast coverage, monotonicity, cutoffs and nested membership before producing [scores by seed](reference/chronos_scores.csv), [training sample sizes](reference/chronos_folds.csv), the [accuracy comparison](figures/chronos-comparison.pdf) and [example batch forecasts](figures/chronos-batches.pdf).
 
+### TimesFM 2.5 comparison
+
+Use the completed Chronos-2 run's batch-selection CSVs in `forecasts/chronos_adaptation`. The TimesFM experiment reads the selected identifiers and historical training lengths for each year, seed and training fraction. It uses the PyTorch TimesFM 2.5 API from `timesfm==3.0.2` and the locally cached `google/timesfm-2.5-200m-pytorch` checkpoint at revision `1d952420fba87f3c6dee4f240de0f1a0fbc790e3`. The experiment used CUDA. From the repository root, in the TimesFM environment, run:
+
+```bash
+python experiments/timesfm_adaptation.py
+```
+
+### Chronos-3 Small zero-shot comparison
+
+Use a separate Python environment with `chronos-forecasting==3.0.0`, PyTorch 2.15.0 and pyarrow. The runner pins Amazon's 156M-parameter Small checkpoint, uses the same four issue days and anchored median as Chronos-2, and disables cross-batch learning. The model receives only the batch's recorded IFIR prefix. Run from the repository root:
+
+```bash
+python experiments/chronos3_zero_shot.py --device cuda
+```
+
+### Equal-batch comparison
+
+After generating all forecast files, run `./run-local experiments/overall_metrics.py` to align the forecasts with the benchmark by batch, issue day and target day, check the anchored running maximum, and write `docs/reference/overall_metrics.csv`. The two target periods are all observed forecast days before day 120 and the observed day-120 endpoints. Scores use original IFIR units and equal weight per batch.
+
 ## All batches
 
 After generating the historical increment, three-seed benchmark and Chronos-2 adaptation forecasts, run `./run-local experiments/batch_atlas.py`. This builds the [all-batch results](batch-results/README.md), including one PDF page per batch, a searchable index, per-batch scores and the equal-weight summary. Use `--years 2025` to render just that year's plots and rebuild the score tables for all years.

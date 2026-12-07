@@ -20,3 +20,5 @@ forecasts/multi_seed/
 forecasts/increments/
 
 forecasts/chronos_adaptation/
+forecasts/timesfm_adaptation/
+forecasts/chronos3_small/
