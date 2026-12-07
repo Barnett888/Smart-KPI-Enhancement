@@ -48,7 +48,7 @@ def finish(fig, name, legend=True):
         fig.legend(handles=handles, loc="outside upper center", ncols=5, frameon=False)
         fig.supylabel("Incidents per 100 devices")
         fig.supxlabel("Monitoring day")
-    for ext in ("pdf", "png"):
+    for ext in (("pdf", "png") if name == "increment-gallery" else ("pdf",)):
         fig.savefig(
             OUT / f"{name}.{ext}",
             dpi=150,

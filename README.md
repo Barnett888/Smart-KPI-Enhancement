@@ -19,6 +19,10 @@ For a batch of fixed volume, IFIR is cumulative incidents divided by delivered d
 
 [Browse all 2,274 batches, forecast plots and per-batch scores](docs/batch-results/README.md).
 
+## Thesis results and coverage
+
+The [chapter tables](docs/reference/overall_metrics.csv) score forecasts in incidents per device with equal weight per batch. The [coverage audit](docs/reference/coverage_by_run.csv) gives issued batches, forecast rows, observed outcomes and errors for each model, seed and issue day. The [Chronos-3 text comparison](docs/reference/chronos3_text.csv) evaluates a fixed IFIR description against a matched series-only control. [Reproduce the full-panel seed checks](docs/experiments.md#chronos-3-text-and-seed-replay).
+
 ## Eight batch forecasts
 
 [![LightGBM, XGBoost and CatBoost paths for eight batches across four products and regions. The left panels compare day-51 forecasts to subsequent observations. The right panels forecast the outstanding days for open batches.](docs/figures/forecast-example.png)](docs/figures/forecast-example.pdf)
@@ -45,13 +49,13 @@ We evaluated four depth/iteration combinations per tree on 2022 cohorts, then re
 
 ### Chronos-2 with and without fine-tuning
 
-We compared zero-shot forecasts with full-parameter fine-tuning on 10%, 50% and 100% of eligible historical batches. Pooled increments had the lowest daily MAE on issue days 21, 51 and 82. With ten days left, Chronos-2 trained on 10% had the lowest daily MAE (0.091 incidents per 100 devices). These are retrospective comparisons across three fine-tuning seeds. [Reproduce the experiment](docs/experiments.md#zero-shot-and-few-shot-chronos-2-across-four-issue-days) · [All models and issue days](docs/figures/chronos-comparison.pdf) · [Three example batches](docs/figures/chronos-batches.pdf)
+We compared zero-shot forecasts with full-parameter fine-tuning on 10%, 50% and 100% of eligible historical batches. Pooled increments had the lowest daily MAE on issue days 21, 51 and 82. With ten days left, Chronos-2 trained on 10% had the lowest daily MAE (0.091 incidents per 100 devices). These are retrospective comparisons across three fine-tuning seeds. [Reproduce the experiment](docs/experiments.md#zero-shot-and-few-shot-chronos-2-across-four-issue-days) · [Chronos-2 and seven comparators by issue day](docs/figures/chronos-comparison.pdf) · [Three example batches](docs/figures/chronos-batches.pdf)
 
 ## Reproduce the models
 
 | 🧭 Train and verify all six models | 🔬 Reproduce an experiment |
 |---|---|
-| Set up the CPU environment, train all six models and compare their day-120 predictions for the same open batch. | Run the six-model benchmark, test for future-data leakage, compare tree settings or reconstruct archived predictions. |
+| Set up the CPU environment, train all six models and compare their day-120 predictions for the same open batch. | Run the six-model benchmark, test for future-data leakage, compare tree settings or verify forecast coverage. |
 | [Follow the five-step walkthrough →](docs/getting-started.md) | [Open the experiment guide →](docs/experiments.md) |
 
 After installing the dependencies, this command trains and verifies **LightGBM, XGBoost, CatBoost, DeepAR, TFT and TiDE** at each of three seeds (17, 42 and 73):

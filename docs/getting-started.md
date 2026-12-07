@@ -1,10 +1,10 @@
 # Reproduce the six-model benchmark
 
-This guide retrains and evaluates all six models under the fixed-origin protocol. To rebuild comparisons from the saved submission predictions, run `./run-local reproduce_archive.py` after installation. The [archive notes](experiments.md#archived-predictions) explain how those historical predictions were produced.
+This guide retrains and evaluates the three tree and three neural models under the fixed-origin protocol. The [experiment guide](experiments.md) covers pooled increments and foundation models.
 
 ## 1 · Get the code and data
 
-Use Bash on **Linux x86-64 with Python 3.13.18** for the verified CPU setup. Windows users can follow the same steps inside an x86-64 WSL2 Linux distribution. The checkout includes the batch data and historical prediction files.
+Use Bash on **Linux x86-64 with Python 3.13.18** for the verified CPU setup. Windows users can follow the same steps inside an x86-64 WSL2 Linux distribution. The checkout includes the source batch data.
 
 ```bash
 git clone https://github.com/Barnett888/Smart-KPI-Enhancement.git
@@ -77,7 +77,7 @@ These are forecasts in incidents per 100 devices. For accuracy, open `forecasts/
 
 ## 5 · Check the published scores and redraw the figures
 
-The published [reference tables](reference/) include per-seed scores and their summaries. The files `metrics.csv` and `endpoint_metrics.csv` contain the corrected seed-42 scores. Check both multi-seed summaries on the pinned CPU environment:
+The published [reference tables](reference/) include per-seed scores and their summaries. The per-seed tables identify seed 42 explicitly. Check both multi-seed summaries on the pinned CPU environment:
 
 ```bash
 diff -u docs/reference/metrics_summary.csv forecasts/multi_seed/metrics_summary.csv

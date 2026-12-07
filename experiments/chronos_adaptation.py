@@ -9,9 +9,11 @@ import numpy as np
 import pandas as pd
 import torch
 from chronos import Chronos2Pipeline
-from chronos_day51 import MODEL_REVISION
 from fixed_origin import END, ORIGINS, ROOT, load_panel, training_cutoff
 from huggingface_hub import snapshot_download
+
+
+MODEL_REVISION = "29ec3766d36d6f73f0696f85560a422f50e8498c"
 
 
 def fine_tune(pipe, histories, ids, seed, device):

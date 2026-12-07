@@ -7,16 +7,13 @@
 | Check the full forecast and its manifest | `./run-local experiments/verify_fixed_origin.py` |
 | Test whether future outcomes or input order affect predictions | `./run-local experiments/check_origin_inputs.py` |
 | Compare tree hyperparameters on a held-out cohort year | `./run-local experiments/tune_trees.py` |
-| Measure the value of recent incident timing at days 7, 14 and 30 | `./run-local experiments/batch_timing.py` |
-| Rebuild the archived comparisons and figures | `./run-local reproduce_archive.py` |
 
 The main benchmark computes metrics separately at each seed, using identical folds and scoring rows. Tree estimator initialization uses the base seed. Neural training and tree forecast perturbations use base seed plus cohort year in the backtest and the base seed for the final fit. The `*_by_seed.csv` files retain individual scores. The `*_summary.csv` files report mean and sample SD over the runs (denominator *n* − 1). The model forecasts for open batches remain available separately for each seed.
 
-Tree tuning averages the benchmark seeds. The separate timing study uses a fixed seed. The archived predictions carry no independent seed replicates.
+Tree tuning averages the benchmark seeds.
 
 The [tree tuning study](#tree-hyperparameter-tuning) evaluates the effect of capacity separately from the common-capacity benchmark.
 
-The **timing experiment** uses its own chronological split of completed cohorts. Its recursive tree comparator uses the submission’s fitted settings with the current non-decreasing floor. The experiment checks every method from the last observed value through day 120 before it prints curve and endpoint errors in incidents per 10,000 devices, with paired delivery-month intervals.
 
 ## Forecast files
 
@@ -61,9 +58,7 @@ For fixed batch volume $V>0$ and cumulative incident count $C_t$, the target is 
 
 ## Archived predictions
 
-Archived evaluations retain the original 1.001 first-step multiplier and 0.998 floor for subsequent steps. A historical pass can therefore include daily decreases. The archive command joins saved predictions and ablations to observations by batch and monitoring day. It writes comparison and ablation tables and four vector PDFs to `forecasts/archive_reproduction/`. The feature-importance plot reconstructs the 15 split counts from the original chart.
-
-The original tree tests used realized incident counts and rate changes. The historical neural export assigned flattened predictions sequentially, so the archived files alone cannot establish the original neural batch assignments. The maintained benchmark trains from observed prefixes and aligns neural forecasts by batch and target day.
+The [original submission files and reproduction scripts](https://github.com/Barnett888/Smart-KPI-Enhancement/tree/653441a) remain available at the pre-cleanup revision. The current checkout uses the dated batch histories for the thesis evaluation. Run `./run-local experiments/batch_histories.py` to regenerate the observed-history figure from those source records.
 
 ## Increment study
 
@@ -100,17 +95,6 @@ The gallery uses the observed day-120 outcome **only after forecasting**, to ran
 
 The table uses incidents per 100 devices. CSV files store incidents per device. The [grid summary](reference/trees.csv), [validation scores by seed](reference/trees_by_seed.csv) and [2024 scores by seed](reference/trees_test.csv) are included for comparison. The gallery uses the original common-capacity fits. The pooled increment model estimates its pooling strength by moments on each training fold and has no tree-depth or iteration settings.
 
-## Zero-shot Chronos-2 at day 51
-
-From the repository root, run the following in a separate Python environment. The first run downloads the pinned public checkpoint. Inference runs locally on CPU.
-
-```bash
-python -m pip install "chronos-forecasting==2.3.2" pandas
-python experiments/chronos_day51.py
-```
-
-Each batch contributes only its own recorded IFIR through day 51 as input. The script requests 69 daily median forecasts and applies a running maximum starting at the last observation. It scores observed days through day 120, including observations from unfinished batches, and reports signed percentage error only where observed IFIR is positive.
-
 ## Zero-shot and few-shot Chronos-2 across four issue days
 
 The study forecasts each batch independently using its cumulative IFIR through day 21, 51, 82 or 110. At each year-specific training cutoff, 10%, 50% and 100% refer to **whole eligible batch histories**, rounded up. Seeds 17, 42 and 73 give nested subsets within each year and seed. Each fine-tuning run starts from the pinned pretrained checkpoint. Every selected history contributes once to a full-parameter AdamW update using the built-in quantile loss. Each update uses up to 16 histories, learning rate 1e-6, weight decay 0.01 and gradient clipping at norm 1. Each history is split at one randomly selected eligible benchmark issue day, or halfway through short records. Larger subsets give both more batches and more updates at one epoch. Forecasts use the median and the same anchored running maximum at all fractions.
@@ -139,6 +123,23 @@ Use a separate Python environment with `chronos-forecasting==3.0.0`, PyTorch 2.1
 ```bash
 python experiments/chronos3_zero_shot.py --device cuda
 ```
+
+### Chronos-3 text and seed replay
+
+The text runner gives every eligible batch the same IFIR description as a structured trend statement, with the local Qwen text encoder. Its matched series-only control uses the same inference settings. Both apply the anchored running maximum.
+
+After the default series-only run above, run `python experiments/chronos3_text.py --device cuda` in the same environment. This writes the reference paths and `text_scores.csv` to `forecasts/chronos3_small/`. The tested seeds change the PyTorch random state before loading the fixed inference models. To reproduce all three full-panel replays and the source-data audit:
+
+```bash
+for seed in 17 42 73; do
+    output="forecasts/chronos3_small/replay-$seed"
+    python experiments/chronos3_zero_shot.py --device cuda --seed "$seed" --output "$output"
+    python experiments/chronos3_text.py --device cuda --seed "$seed" --output "$output"
+done
+./run-local experiments/audit_coverage.py
+```
+
+The audit reconstructs each eligible batch, issue day and target day from the raw extract, including forecasts awaiting outcomes. It checks target values and path constraints for every run, then checks every Chronos-3 replay against the original saved values. The output is [coverage by run and issue day](reference/coverage_by_run.csv). [Overall text scores](reference/chronos3_text.csv) use the same equal-batch averaging as the thesis.
 
 ### Equal-batch comparison
 

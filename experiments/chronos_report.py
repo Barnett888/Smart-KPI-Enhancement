@@ -123,9 +123,6 @@ def compare(scores, reference, output):
     )
     main_models = [
         "PooledAgeProfile",
-        "AgeProfile",
-        "PrefixPace",
-        "Persistence",
         "XGBoost",
         "CatBoost",
         "LightGBM",
@@ -151,10 +148,9 @@ def compare(scores, reference, output):
             comp[~comp.index.duplicated(keep="last")]
             .unstack()
             .loc[main_models, list(ORIGINS)]
-            * 100
         )
         values = np.vstack(
-            [summary[metric].unstack().loc[list(FRACTIONS), list(ORIGINS)], comp]
+            [summary[metric].unstack().loc[list(FRACTIONS), list(ORIGINS)] / 100, comp]
         )
         # Shade ranks within each column so the largest neural errors do not hide close comparisons.
         ranks = pd.DataFrame(values).rank(axis=0, method="min").to_numpy()
@@ -163,7 +159,7 @@ def compare(scores, reference, output):
             ax.text(
                 col_idx,
                 row,
-                f"{values[row, col_idx]:.3f}",
+                f"{values[row, col_idx]:.5f}",
                 ha="center",
                 va="center",
                 fontsize=8,
@@ -179,8 +175,8 @@ def compare(scores, reference, output):
     axes[0].set_yticks(
         range(len(values)),
         [f"Chronos-2 {n}" for n in NAMES]
-        + ["Pooled increments", "Age profile", "Prefix pace"]
-        + main_models[3:],
+        + ["Pooled increments"]
+        + main_models[1:],
     )
     fig.savefig(output / "chronos-comparison.pdf", bbox_inches="tight")
     plt.close(fig)
