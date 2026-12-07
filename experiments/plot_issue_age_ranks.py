@@ -18,7 +18,7 @@ MODELS = [
 
 def main():
     data = pd.read_csv(ROOT / "docs/reference/year_end/issue_age_metrics.csv")
-    scores = data.set_index(["setup", "model"], verify_integrity=True)[METRICS]
+    scores = data.set_index(["setup", "model"])[METRICS]
     index = pd.MultiIndex.from_product([SETUPS, MODELS], names=scores.index.names)
     if not scores.index.sort_values().equals(index.sort_values()) or not np.isfinite(scores).all().all():
         raise ValueError("Expected one complete score row per model and issue setup")
@@ -26,11 +26,11 @@ def main():
     labels = [name.replace(" Small", "").replace(", zero-shot", "").replace(", matched", " · control")
               .replace(", text", " · text").replace(", ", " · ") for name in MODELS]
     levels = len(MODELS)
-    cmap = ListedColormap(plt.colormaps["viridis_r"](np.linspace(.05, .97, levels)))
+    cmap = ListedColormap(plt.colormaps["Blues"](np.linspace(.97, .14, levels)))
     norm = BoundaryNorm(np.arange(.5, levels + 1.5), levels)
     plt.rcParams.update({"font.family": "DejaVu Sans", "pdf.fonttype": 42})
     fig, axes = plt.subplots(2, 2, figsize=(7.3, 8.25))
-    fig.subplots_adjust(left=.228, right=.986, top=.94, bottom=.085, wspace=.12, hspace=.225)
+    fig.subplots_adjust(left=.228, right=.986, top=.917, bottom=.085, wspace=.12, hspace=.28)
     for i, (ax, setup) in enumerate(zip(axes.flat, SETUPS)):
         ordering = scores.loc[setup].loc[MODELS].copy()
         ordering["signed_rpe"] = ordering.signed_rpe.abs()
@@ -38,8 +38,8 @@ def main():
         ranks = ordering.rank(method="min")
         mesh = ax.pcolormesh(ranks, cmap=cmap, norm=norm, edgecolors="white", linewidth=.45)
         ax.set_ylim(levels, 0)
-        ax.set_title("December 31 snapshot" if i == 0 else f"Issued on {setup.lower()}",
-                     loc="left", fontsize=11.5, weight="bold", color="#162e44", pad=6)
+        ax.set_title("Common date: Dec 31, 2024\nBatch ages 0, 31, 61 or 92 days" if i == 0 else f"Issued on monitoring day {setup.split()[1]}",
+                     loc="left", fontsize=10.5, weight="bold", color="#162e44", pad=6)
         ax.set_xticks(np.arange(4) + .5, ["RPE", "MAE", "MSE", "$R^2$"])
         ax.xaxis.tick_top()
         ax.tick_params(length=0, pad=3, labelsize=9)
@@ -50,7 +50,7 @@ def main():
             ax.axhline(boundary, color="white", lw=1.65)
         for row, col in zip(*np.where(ranks.to_numpy() <= 3)):
             ax.text(col + .5, row + .5, str(int(ranks.iat[row, col])),
-                    ha="center", va="center", fontsize=8, weight="bold", color="#152738")
+                    ha="center", va="center", fontsize=8, weight="bold", color="white")
     cax = fig.add_axes([.365, .040, .46, .011])
     bar = fig.colorbar(mesh, cax=cax, orientation="horizontal", ticks=[1, 3, 6, 9, 12, 15, 18])
     bar.ax.tick_params(labelsize=8, length=0, pad=2)
