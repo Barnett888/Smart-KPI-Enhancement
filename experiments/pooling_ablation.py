@@ -77,16 +77,27 @@ def summarize(rows):
             # Within a setup each batch contributes once. Resample the same batches for both methods.
             rng = np.random.default_rng(42)
             draws = rng.integers(len(g), size=(5000, len(g)))
+            positive = truth > 0
+            rpe = 100 * errors[positive] / truth[positive, None]
+            if positive.any():
+                rpe_draws = draws if positive.all() else rng.integers(len(rpe), size=(5000, len(rpe)))
+                full = rpe[:, MODELS.index("partial")]
+                full_boot = abs(full[rpe_draws].mean(axis=1))
             for k, model in enumerate(MODELS):
                 err = errors[:, k]
                 diff = abs(g.partial.to_numpy() - truth) - abs(err)
                 ci = np.quantile(diff[draws].mean(axis=1), [.025,.975])
-                positive = truth > 0
+                gain, low, high = np.nan, np.nan, np.nan
+                if positive.any():
+                    gain = abs(rpe[:, k].mean()) - abs(full.mean())
+                    boot_gain = abs(rpe[:, k][rpe_draws].mean(axis=1)) - full_boot
+                    low, high = np.quantile(boot_gain, [.025, .975])
                 summaries.append(dict(year=year, setup=setup, stratum=label, model=model,
                     batches=len(g), positive=positive.sum(), mae=abs(err).mean(), mse=(err**2).mean(),
                     r2=1-(err**2).mean()/truth.var() if truth.var()>0 else np.nan,
                     signed_rpe=100*(err[positive]/truth[positive]).mean() if positive.any() else np.nan,
                     partial_minus_model_mae=diff.mean(), ci_low=ci[0], ci_high=ci[1],
+                    abs_rpe_gain_pp=gain, rpe_ci_low=low, rpe_ci_high=high,
                     mean_weight=g.weight.mean()))
     return pd.DataFrame(summaries)
 
