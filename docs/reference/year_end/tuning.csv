@@ -1,4 +1,4 @@
-model,phase,year,fit_through,trial,seed,max_depth,n_estimators,learning_rate,rows,mae,mse,r2,signed_rpe,selected,benchmark,hidden_size,steps,lstm_n_layers,n_head,decoder_output_dim
+model,phase,year,fit_through,trial,seed,max_depth,n_estimators,learning_rate,rows,mae,mse,r2,signed_rpe,selected,default_configuration,hidden_size,steps,lstm_n_layers,n_head,decoder_output_dim
 LightGBM,validation,2022,2021-12-31,0,17,5.0,128.0,0.05,170,0.0027161312704259482,1.1301701532717398e-05,0.36503310863043714,79.69006497551123,False,True,,,,,
 LightGBM,validation,2022,2021-12-31,0,42,5.0,128.0,0.05,170,0.002683650161430029,1.0996218578436823e-05,0.3821961491942316,80.20698641466844,False,True,,,,,
 LightGBM,validation,2022,2021-12-31,0,73,5.0,128.0,0.05,170,0.0026937705187042495,1.1135225425449767e-05,0.3743862857615994,79.80558056540458,False,True,,,,,

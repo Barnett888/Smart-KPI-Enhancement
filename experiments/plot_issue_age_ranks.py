@@ -29,34 +29,45 @@ def main():
     cmap = ListedColormap(plt.colormaps["Blues"](np.linspace(.97, .14, levels)))
     norm = BoundaryNorm(np.arange(.5, levels + 1.5), levels)
     plt.rcParams.update({"font.family": "DejaVu Sans", "pdf.fonttype": 42})
-    fig, axes = plt.subplots(2, 2, figsize=(7.3, 8.25))
-    fig.subplots_adjust(left=.228, right=.986, top=.917, bottom=.085, wspace=.12, hspace=.28)
-    for i, (ax, setup) in enumerate(zip(axes.flat, SETUPS)):
-        ordering = scores.loc[setup].loc[MODELS].copy()
-        ordering["signed_rpe"] = ordering.signed_rpe.abs()
-        ordering["r2"] *= -1
+    fig, ax = plt.subplots(figsize=(10.4, 10.8), layout="constrained")
+    ax.set_aspect("equal")
+    for i, setup in enumerate(SETUPS):
+        values = scores.loc[setup].loc[MODELS]
+        ordering = values.assign(signed_rpe=values.signed_rpe.abs(), r2=-values.r2)
         ranks = ordering.rank(method="min")
-        mesh = ax.pcolormesh(ranks, cmap=cmap, norm=norm, edgecolors="white", linewidth=.45)
-        ax.set_ylim(levels, 0)
-        ax.set_title("Common date: Dec 31, 2024\nBatch ages 0, 31, 61 or 92 days" if i == 0 else f"Issued on monitoring day {setup.split()[1]}",
-                     loc="left", fontsize=10.5, weight="bold", color="#162e44", pad=6)
-        ax.set_xticks(np.arange(4) + .5, ["RPE", "MAE", "MSE", "$R^2$"])
-        ax.xaxis.tick_top()
-        ax.tick_params(length=0, pad=3, labelsize=9)
-        ax.set_yticks(np.arange(levels) + .5, labels if i % 2 == 0 else [])
-        ax.get_xticklabels()[0].set_fontweight("bold")
-        ax.spines[:].set_visible(False)
-        for boundary in (1, 4, 7, 10, 12):
-            ax.axhline(boundary, color="white", lw=1.65)
-        for row, col in zip(*np.where(ranks.to_numpy() <= 3)):
-            ax.text(col + .5, row + .5, str(int(ranks.iat[row, col])),
-                    ha="center", va="center", fontsize=8, weight="bold", color="white")
-    cax = fig.add_axes([.365, .040, .46, .011])
-    bar = fig.colorbar(mesh, cax=cax, orientation="horizontal", ticks=[1, 3, 6, 9, 12, 15, 18])
-    bar.ax.tick_params(labelsize=8, length=0, pad=2)
-    bar.set_label("Rank within setup (1 = best)", fontsize=9, labelpad=1)
-    bar.outline.set_visible(False)
-    fig.savefig(ROOT / "docs/figures/issue_age_ranks.pdf")
+        left = i * 4
+        ax.pcolormesh(np.arange(left, left + 5), np.arange(levels + 1), ranks,
+                      cmap=cmap, norm=norm, edgecolors="white", linewidth=.6)
+        title = "Dec 31, 2024" if i == 0 else setup
+        ax.text(left + 2, -.95, title, ha="center", va="bottom", weight="bold",
+                color="#193955", fontsize=11, clip_on=False)
+        for row in range(levels):
+            for col, metric in enumerate(METRICS):
+                value = values.iat[row, col]
+                if metric == "signed_rpe":
+                    label = f"{value:+.2f}"
+                elif metric in ("mae", "mse"):
+                    label = f"{1000 * value:.3f}"
+                else:
+                    label = f"{value:.3f}"
+                rank = ranks.iat[row, col]
+                ax.text(left + col + .5, row + .5, label, ha="center", va="center",
+                        fontsize=6.8, weight="bold" if rank <= 3 else "normal",
+                        color="white" if rank <= 9 else "#10263b")
+    for edge in (4, 8, 12):
+        ax.axvline(edge, color="white", lw=2.6)
+    for edge in (1, 4, 7, 10, 12):
+        ax.axhline(edge, color="white", lw=1.5)
+    ax.set_ylim(levels, 0)
+    ax.set_yticks(np.arange(levels) + .5, labels)
+    ax.set_xticks(np.arange(16) + .5, ["RPE %", "MAE", "MSE", "$R^2$"] * 4)
+    ax.xaxis.tick_top()
+    ax.tick_params(length=0, pad=4, labelsize=9)
+    ax.spines[:].set_visible(False)
+    ax.set_xlabel("MAE and MSE × 1,000     ·     Darker blue = better rank within column     ·     Bold = top three",
+                  fontsize=9, labelpad=10)
+    for suffix in ("pdf", "png"):
+        fig.savefig(ROOT / f"docs/figures/issue_age_ranks.{suffix}", dpi=180, bbox_inches="tight")
     plt.close(fig)
 
 

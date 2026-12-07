@@ -1,18 +1,12 @@
-"""Compare one fixed IFIR statement with matched and published series-only forecasts."""
-
-import argparse
-from pathlib import Path
-
+"""Encode the fixed IFIR description and forecast the matched text comparison."""
 import numpy as np
 import pandas as pd
-import torch
-from chronos import Chronos3Pipeline
 from chronos.chronos3.text import Chronos3TextEncoder, ForecastTexts, ItemTranslation, Statement
-from huggingface_hub import snapshot_download
 
-from chronos3_zero_shot import MODEL_REVISION
-from fixed_origin import END, ORIGINS, ROOT, load_panel, write_parquet
-from overall_metrics import KEY, batch_average
+from forecast_panel import END
+
+KEY = ["batch", "origin", "day"]
+MODEL_REVISION = "807c03969daac1d7048aa2af2b7dadcee11d4747"
 
 
 DESCRIPTION = (
@@ -53,50 +47,3 @@ def run_origin(pipe, panel, origin):
         delivered = median.clip(lower=anchor).groupby(level=["batch", "origin"]).cummax()
         forecasts.append(delivered.rename(mode))
     return pd.concat(forecasts, axis=1)
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--device", choices=["cuda", "cpu"], default="cpu")
-    parser.add_argument("--seed", type=int, default=17)
-    parser.add_argument("--output", type=Path, default=ROOT / "forecasts/chronos3_small")
-    args = parser.parse_args()
-    args.output.mkdir(parents=True, exist_ok=True)
-    torch.manual_seed(args.seed)
-    torch.set_num_threads(4)
-    checkpoint = snapshot_download("amazon/chronos-3-small", revision=MODEL_REVISION,
-                                   allow_patterns=["config.json", "model.safetensors"])
-    encoder = snapshot_download("Qwen/Qwen3-Embedding-0.6B", revision=ENCODER_REVISION,
-                                allow_patterns=["*.json", "model.safetensors", "*.txt"],
-                                ignore_patterns=["*/*"])
-    pipe = Chronos3Pipeline.from_pretrained(checkpoint, device_map=args.device)
-    pipe.text_encoder = Chronos3TextEncoder(pipe.model.text_config, device=args.device, model_id=encoder)
-    panel, _ = load_panel()
-    parts = []
-    for origin in ORIGINS:
-        parts.append(run_origin(pipe, panel, origin))
-        print(f"Completed issue day {origin}", flush=True)
-    paths = pd.concat(parts).sort_index()
-    base = pd.read_parquet(args.output / "paths.parquet").set_index(KEY).sort_index()
-    pd.testing.assert_index_equal(paths.index, base.index)
-    if paths.isna().any().any():
-        raise ValueError("Missing forecast")
-    paths["published"] = base.forecast
-    paths["actual"] = base.actual
-    output = args.output
-    write_parquet(paths.reset_index(), output / "text_paths.parquet")
-    scored = paths.dropna(subset=["actual"])
-    day = scored.index.get_level_values("day")
-    scores = []
-    for period, rows in [("before_day_120", scored[day < END]), ("day_120", scored[day == END])]:
-        for mode in ["published", "matched", "text"]:
-            losses = batch_average((rows[mode] - rows.actual).abs())
-            scores.append(dict(period=period, mode=mode, mae=losses.mean(), batches=len(losses),
-                               forecasts=len(rows)))
-    results = pd.DataFrame(scores)
-    results.to_csv(args.output / "text_scores.csv", index=False)
-    print(results.to_string(index=False))
-
-
-if __name__ == "__main__":
-    main()

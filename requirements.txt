@@ -1,4 +1,4 @@
-# Tested direct dependencies for reproduce_archive.py and experiments/fixed_origin.py.
+# Tested direct dependencies for the CPU experiments.
 # CPU execution; Python 3.13.18 on Linux x86_64.
 numpy==2.5.4
 pandas==3.1.1

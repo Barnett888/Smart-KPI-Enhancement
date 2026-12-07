@@ -101,6 +101,7 @@ def main():
     fig.supxlabel("Monitoring day", fontsize=10, y=.018)
     fig.subplots_adjust(left=.098, right=.985, bottom=.090, top=.780, hspace=.38, wspace=.26)
     fig.savefig(ROOT / "docs/figures/year_end_rq1.pdf")
+    fig.savefig(ROOT / "docs/figures/year_end_rq1.png", dpi=180)
     plt.close(fig)
 
 

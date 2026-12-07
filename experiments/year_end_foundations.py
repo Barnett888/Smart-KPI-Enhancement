@@ -57,8 +57,7 @@ def main():
         checkpoint = snapshot_download("amazon/chronos-2", revision=MODEL_REVISION, local_files_only=True)
     else:
         from chronos import Chronos3Pipeline
-        from chronos3_text import Chronos3TextEncoder, ENCODER_REVISION, run_origin
-        from chronos3_zero_shot import MODEL_REVISION
+        from chronos3_text import Chronos3TextEncoder, ENCODER_REVISION, MODEL_REVISION, run_origin
         from chronos_adaptation import forecast
         checkpoint = snapshot_download("amazon/chronos-3-small", revision=MODEL_REVISION, local_files_only=True,
                                        allow_patterns=["config.json", "model.safetensors"])

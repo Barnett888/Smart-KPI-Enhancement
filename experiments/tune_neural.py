@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 
 from fixed_origin import NEURAL_MODELS, ROOT, load_panel
-from multi_seed import DEFAULT_SEEDS
+from forecast_panel import DEFAULT_SEEDS
 from tuning_study import run_study, validate_design
 
 
@@ -28,7 +28,7 @@ def main():
     }
     for name in dict.fromkeys(args.models):
         key, choices, default = architecture[name]
-        benchmark = {"hidden_size": 16, "learning_rate": 0.001, "steps": 100, key: default}
+        default_configuration = {"hidden_size": 16, "learning_rate": 0.001, "steps": 100, key: default}
 
         def suggest(trial):
             return {
@@ -39,7 +39,7 @@ def main():
             }
 
         run_study(raw, meta, name, args.year, args.test_year, args.seeds, args.trials,
-                  benchmark, suggest, lambda p: {"steps": p["steps"], "neural_settings": p},
+                  default_configuration, suggest, lambda p: {"steps": p["steps"], "neural_settings": p},
                   args.output_dir / f"{name}.csv", year_end=args.year_end)
 
 

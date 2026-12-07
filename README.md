@@ -1,11 +1,11 @@
-# Forecasting Lenovo’s day-120 field incident rate
+# Smart KPI Enhancement: Time Series Forecasting of Failure Rates for Manufacturing Quality Assurance
 
 ![Laptops on a factory inspection line beside observed and forecast incident-rate curves](docs/cover.png)
 
 <p align="center">
-  <a href="docs/getting-started.md">🧭 Getting started</a> &nbsp; · &nbsp;
-  <a href="#benchmark-results">📊 Benchmark</a> &nbsp; · &nbsp;
-  <a href="docs/year-end.md">🧪 Reproduce the experiments</a> &nbsp; · &nbsp;
+  <a href="#environment-setup">🧭 Getting started</a> &nbsp; · &nbsp;
+  <a href="#forecast-results">📊 Forecast results</a> &nbsp; · &nbsp;
+  <a href="#reproduce-the-experiments">🧪 Reproduce the experiments</a> &nbsp; · &nbsp;
   <a href="docs/reference/year_end">📦 Forecast files</a>
 </p>
 
@@ -30,7 +30,7 @@ RQ1 also forecasts the same day-120 outcomes after monitoring days 30, 60 and 90
 
 Each column follows one product batch. Read down the column to see how the forecast changes as more incidents become known. The dark line traces the recorded IFIR through day 120. The colored lines show forecasts made with the history available on the indicated issue day.
 
-## Benchmark results
+## Forecast results
 
 | Forecast issued | Model with signed RPE closest to zero | Signed RPE | Model with lowest MAE | MAE (incidents/device) |
 |---|---|---:|---|---:|
@@ -39,12 +39,102 @@ Each column follows one product batch. Read down the column to see how the forec
 | Day 60 | Chronos-2, 100% | +0.17% | CatBoost | 0.006228 |
 | Day 90 | TimesFM 2.5, 50% | +0.43% | Pooled increments | 0.006112 |
 
-Signed relative percentage error (RPE) measures directional bias, so overprediction and underprediction can cancel across batches. MAE measures the size of the error regardless of direction. The heatmaps rank all settings on RPE, MAE, MSE and R² for the same 172 held-out batches. [Full metric table](docs/reference/year_end/issue_age_metrics.csv)
+Signed relative percentage error (RPE) measures directional bias, so overprediction and underprediction can cancel across batches. MAE measures the size of the error regardless of direction. Each square in Figure 6.4 gives the score across the 172 held-out batches. MAE and MSE are multiplied by 1,000 as in Table 6.3. Darker blue indicates a better rank within a column. [Full metric table](docs/reference/year_end/issue_age_metrics.csv)
 
-[![Model ranks on four metrics for the December 31, day-30, day-60 and day-90 forecasts](docs/figures/issue_age_ranks.png)](docs/figures/issue_age_ranks.pdf)
+[![Seed-averaged values of four metrics for the December 31, day-30, day-60 and day-90 forecasts](docs/figures/issue_age_ranks.png)](docs/figures/issue_age_ranks.pdf)
 
 The [pooling ablation](docs/year-end.md#rq3-pooling-ablation) tests how the historical age profile, batch adjustment and shrinkage contribute to forecast accuracy across three delivery years.
 
-## Earlier experiments
+## Environment setup
 
-The [historical figure gallery](docs/figures/gallery/README.md) collects the original increment comparisons, model-error heatmap, Chronos panels and earlier chapter layouts. The [batch atlas](docs/batch-results/README.md) covers all 2,274 batches in the earlier four-origin experiment.
+Use Bash on x86-64 Linux or WSL2. The reported runs used Python 3.13.18, CPU PyTorch for trees, neural models and pooled increments, and a CUDA 13.2 build of PyTorch on an NVIDIA GPU with 8 GB of memory for foundation models. Run the commands below from the repository root. The checkout includes the original Lenovo records in `data/PCSD_BU_RAW_DATA.csv`.
+
+### 1. Install the CPU environment
+
+```bash
+git clone https://github.com/Barnett888/Smart-KPI-Enhancement.git
+cd Smart-KPI-Enhancement
+python3.13 -m venv .venv
+.venv/bin/python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
+.venv/bin/python -m pip install -r requirements-linux-cpu.lock
+./run-local -m pip check
+```
+
+To reproduce Figure 6.4 directly from the published scores, run `./run-local experiments/plot_issue_age_ranks.py`. This writes both the vector PDF and the README preview. Continue below to regenerate predictions from the original observations.
+
+### 2. Install the GPU environments
+
+Use an NVIDIA driver compatible with CUDA 13.2. Chronos-2 and Chronos-3 use different releases of the same Python package. Create three environments under the ignored project cache. The checks below verify that each interpreter can use the GPU.
+
+```bash
+mkdir -p .cache/envs
+for family in chronos2 timesfm chronos3; do
+  envdir=".cache/envs/$family"
+  python3.13 -m venv "$envdir"
+  "$envdir/bin/python" -m pip install --index-url https://download.pytorch.org/whl/cu132 torch==2.15.0
+  "$envdir/bin/python" -m pip install numpy==2.5.4 pandas==3.1.1 pyarrow==26.0.1
+done
+.cache/envs/chronos2/bin/python -m pip install 'chronos-forecasting==2.3.2' 'transformers==5.22.2'
+.cache/envs/timesfm/bin/python -m pip install 'timesfm[torch]==3.0.2'
+.cache/envs/chronos3/bin/python -m pip install 'chronos-forecasting[text]==3.0.0' 'transformers==5.22.2'
+
+for family in chronos2 timesfm chronos3; do
+  py=".cache/envs/$family/bin/python"
+  "$py" -m pip check
+  "$py" -c 'import torch; assert torch.cuda.is_available(); print(torch.__version__, torch.cuda.get_device_name(0))'
+done
+```
+
+### 3. Download the published model revisions
+
+The experiment runners load weights from the local Hugging Face cache. Run the downloads once with internet access under the same user account. Chronos-3 uses the Small checkpoint and a fixed IFIR description encoded by Qwen. The text comparison runs locally without a translation service.
+
+```bash
+hf=.cache/envs/chronos3/bin/hf
+"$hf" download amazon/chronos-2 --revision 29ec3766d36d6f73f0696f85560a422f50e8498c --include config.json model.safetensors
+"$hf" download google/timesfm-2.5-200m-pytorch --revision 1d952420fba87f3c6dee4f240de0f1a0fbc790e3 --include config.json model.safetensors
+"$hf" download amazon/chronos-3-small --revision 807c03969daac1d7048aa2af2b7dadcee11d4747 --include config.json model.safetensors
+"$hf" download Qwen/Qwen3-Embedding-0.6B --revision 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3 --include '*.json' '*.txt' model.safetensors --exclude '*/*'
+```
+
+## Reproduce the experiments
+
+**1. Select tree and neural hyperparameters and refit for the year-end test.** Each Optuna study evaluates 15 configurations on the 2022 validation batches using seeds 17, 42 and 73. The scripts refit the selected configurations through December 2023 and save the 2024 endpoint predictions in `.cache/year-end/`.
+
+```bash
+./run-local experiments/tune_trees.py --optuna --year-end --year 2022 --test-year 2024 --output .cache/year-end/tree.csv
+./run-local experiments/tune_neural.py --year-end --year 2022 --test-year 2024 --output-dir .cache/year-end
+```
+
+**2. Evaluate foundation models at year-end and assemble the results.** Chronos-2 and TimesFM evaluate zero-shot inference and fine-tuning on 10%, 50% and 100% of eligible training batches. Chronos-3 evaluates zero-shot inference, a matched series-only control and the same control with the IFIR description. The report fits pooled increments and verifies batch identity, forecast coverage, recorded outcomes and selected-model scores.
+
+```bash
+for family in chronos2 timesfm chronos3; do
+  ".cache/envs/$family/bin/python" experiments/year_end_foundations.py "$family"
+done
+./run-local experiments/year_end_report.py
+```
+
+**3. Repeat evaluation at fixed monitoring ages and draw Figure 6.4.** The same 172 test batches receive a day-120 forecast at each of days 30, 60 and 90. The summarizer joins those results to the December 31 evaluation and writes the four-setup scores used in Table 6.3.
+
+```bash
+./run-local experiments/fixed_age_comparison.py forecast
+for family in chronos2 timesfm chronos3; do
+  ".cache/envs/$family/bin/python" experiments/year_end_foundations.py "$family" --fixed-ages
+done
+./run-local experiments/fixed_age_comparison.py summarize
+./run-local experiments/plot_issue_age_ranks.py
+```
+
+**4. Reproduce Figure 6.3 and the pooling ablations.** Figure 6.3 uses daily paths at seed 42 and verifies their endpoints against the saved results. The ablation removes one component at a time and computes paired uncertainty intervals for three reporting years.
+
+```bash
+./run-local experiments/fixed_age_comparison.py figure-paths
+for family in chronos2 timesfm chronos3; do
+  ".cache/envs/$family/bin/python" experiments/year_end_foundations.py "$family" --figure-paths
+done
+./run-local experiments/plot_year_end_paths.py
+./run-local experiments/pooling_ablation.py
+```
+
+The [year-end results directory](docs/reference/year_end/) contains trial records, endpoint predictions and per-seed and seed-averaged scores. The [ablation results](docs/reference/pooling_ablation/) contain batch-level predictions and paired comparisons. The [evaluation protocol](docs/year-end.md) explains how the scripts construct the splits and score the forecasts.

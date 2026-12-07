@@ -1,16 +1,11 @@
 """Calendar-bounded zero-shot and full-parameter Chronos-2 adaptation."""
 
-import argparse
-import gc
 import math
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import torch
-from chronos import Chronos2Pipeline
-from fixed_origin import END, ORIGINS, ROOT, load_panel, training_cutoff
-from huggingface_hub import snapshot_download
+from forecast_panel import END, ORIGINS
 
 
 MODEL_REVISION = "29ec3766d36d6f73f0696f85560a422f50e8498c"
@@ -90,71 +85,3 @@ def forecast(pipe, rates, ids, seed, percent, origins=ORIGINS):
             )
         )
     return pd.concat(frames, ignore_index=True)
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
-    parser.add_argument(
-        "--output", type=Path, default=ROOT / "forecasts" / "chronos_adaptation"
-    )
-    args = parser.parse_args()
-    args.output.mkdir(parents=True, exist_ok=True)
-    torch.set_num_threads(4)
-    checkpoint = snapshot_download("amazon/chronos-2", revision=MODEL_REVISION)
-    raw, meta = load_panel()
-    rates = raw.pivot(index="batch", columns="IFIR_DAY", values="IFIR_RATE")
-    for year in sorted(meta.YEAR.unique()):
-        cutoff = training_cutoff(raw, year)
-        train = raw[raw.report_date <= cutoff]
-        histories = {
-            i: g.IFIR_RATE.to_numpy(dtype="float32")
-            for i, g in train.groupby("batch")
-            if len(g) >= 2
-        }
-        ids = meta.index[meta.YEAR == year]
-        earliest = raw.loc[
-            (raw.YEAR == year) & (raw.IFIR_DAY == min(ORIGINS)), "report_date"
-        ].min()
-        assert train.report_date.max() <= earliest
-        for seed in (17, 42, 73):
-            perm = np.random.default_rng(seed + year).permutation(sorted(histories))
-            for percent in (0, 10, 50, 100) if seed == 17 else (10, 50, 100):
-                prefix = args.output / f"{year}-{percent}-{seed}"
-                out = prefix.with_suffix(".parquet")
-                if out.exists():
-                    continue
-                selected = perm[: math.ceil(len(perm) * percent / 100)]
-                torch.manual_seed(int(seed + year))
-                pipe = Chronos2Pipeline.from_pretrained(
-                    checkpoint, device_map=args.device
-                )
-                if percent:
-                    fine_tune(pipe, histories, selected, seed + year, args.device)
-                rows = forecast(pipe, rates, ids, seed, percent)
-                pd.DataFrame(
-                    {
-                        "batch": selected,
-                        "training_days": [len(histories[i]) for i in selected],
-                        "cutoff": cutoff,
-                    }
-                ).to_csv(prefix.with_suffix(".csv"), index=False)
-                tmp = out.with_suffix(".part")
-                rows.to_parquet(tmp, index=False)
-                tmp.replace(out)
-                print(
-                    year,
-                    percent,
-                    seed,
-                    "trained batches",
-                    len(selected),
-                    "forecast rows",
-                    len(rows),
-                    flush=True,
-                )
-                del pipe
-                gc.collect()
-
-
-if __name__ == "__main__":
-    main()

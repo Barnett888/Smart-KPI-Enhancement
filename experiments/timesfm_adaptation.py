@@ -1,17 +1,13 @@
-"""Matched TimesFM 2.5 evaluation using the archived Chronos-2 cohort selections."""
-import gc
+"""Matched TimesFM 2.5 evaluation with shared historical batch selections."""
 
 import numpy as np
 import pandas as pd
 import torch
-import timesfm
-from huggingface_hub import snapshot_download
 from timesfm.torch import util
 
-from fixed_origin import END, ORIGINS, ROOT, load_panel, training_cutoff, write_parquet
+from forecast_panel import END, ORIGINS
 
 REVISION = "1d952420fba87f3c6dee4f240de0f1a0fbc790e3"
-OUT = ROOT / "forecasts/timesfm_adaptation"
 
 
 def adapt(model, histories, ids, seed, origins=ORIGINS):
@@ -77,42 +73,3 @@ def forecast(pipe, rates, origins=ORIGINS):
             forecast=np.maximum.accumulate(anchored, axis=1)[:, 1:].ravel(),
             actual=group.loc[:, s+1:END].to_numpy().ravel())))
     return pd.concat(pieces, ignore_index=True)
-
-
-def main():
-    torch.set_num_threads(4)
-    torch.set_float32_matmul_precision("high")
-    checkpoint = snapshot_download("google/timesfm-2.5-200m-pytorch", revision=REVISION, local_files_only=True)
-    raw, meta = load_panel()
-    rates = raw.pivot(index="batch", columns="IFIR_DAY", values="IFIR_RATE")
-    OUT.mkdir(exist_ok=True)
-    for year in sorted(meta.YEAR.unique()):
-        cutoff = training_cutoff(raw, year)
-        train = raw[raw.report_date <= cutoff]
-        histories = {i: g.IFIR_RATE.to_numpy(dtype="float32") for i, g in train.groupby("batch") if len(g) >= 2}
-        cohort = rates.loc[meta.index[meta.YEAR == year]]
-        for seed in (17, 42, 73):
-            for pct in ((0, 10, 50, 100) if seed == 17 else (10, 50, 100)):
-                name = f"{year}-{pct}-{seed}"
-                dest = OUT / (name + ".parquet")
-                if dest.exists():
-                    continue
-                torch.manual_seed(int(seed+year))
-                pipe = timesfm.TimesFM_2p5_200M_torch.from_pretrained(checkpoint, torch_compile=False)
-                pipe.compile(timesfm.ForecastConfig(max_context=128, max_horizon=128, per_core_batch_size=32,
-                    force_flip_invariance=False, infer_is_positive=False))
-                if pct:
-                    ids = pd.read_csv(ROOT / "forecasts/chronos_adaptation" / (name + ".csv"))
-                    assert ids.cutoff.eq(str(cutoff.date())).all()
-                    assert all(len(histories[i]) == n for i,n in zip(ids.batch, ids.training_days))
-                    adapt(pipe.model, histories, ids.batch.to_numpy(), seed+year)
-                rows = forecast(pipe, cohort)
-                write_parquet(rows, dest)
-                print(name, len(rows), flush=True)
-                del pipe
-                gc.collect()
-                torch.cuda.empty_cache()
-
-
-if __name__ == "__main__":
-    main()

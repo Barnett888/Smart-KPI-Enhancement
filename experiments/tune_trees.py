@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from multi_seed import DEFAULT_SEEDS
+from forecast_panel import DEFAULT_SEEDS
 
 from fixed_origin import ROOT, TREE_MODELS, load_panel, run_year
 
@@ -49,7 +49,7 @@ def main():
     parser.add_argument(
         "--test-year",
         type=int,
-        help="Compare selected and benchmark settings on a later cohort year",
+        help="Compare selected and default settings on a later cohort year",
     )
     parser.add_argument("--optuna", action="store_true", help="Run the expanded adaptive search")
     parser.add_argument("--trials", type=int, default=15, help="Optuna trials per model")
@@ -88,7 +88,7 @@ def main():
         from tuning_study import run_study, validate_design
 
         validate_design(raw, year, args.test_year, args.seeds, args.trials)
-        benchmark = {"max_depth": 5, "n_estimators": 128, "learning_rate": 0.05}
+        default_configuration = {"max_depth": 5, "n_estimators": 128, "learning_rate": 0.05}
 
         def suggest(trial):
             return {
@@ -99,7 +99,7 @@ def main():
 
         for name in models:
             run_study(raw, meta, name, year, args.test_year, args.seeds, args.trials,
-                      benchmark, suggest, lambda p: {"steps": 0, "tree_settings": p},
+                      default_configuration, suggest, lambda p: {"steps": 0, "tree_settings": p},
                       args.output.with_stem(f"{args.output.stem}_{name}"), year_end=args.year_end)
         return
     results = []
@@ -136,8 +136,8 @@ def main():
         checks = []
         for row in selected.itertuples():
             chosen = (row.max_depth, row.n_estimators)
-            benchmark = (5, 128)
-            for depth, iterations in dict.fromkeys([chosen, benchmark]):
+            default_configuration = (5, 128)
+            for depth, iterations in dict.fromkeys([chosen, default_configuration]):
                 runs = evaluate(
                     raw,
                     meta,
@@ -150,7 +150,7 @@ def main():
                 for run in runs:
                     run.update(
                         selected=(depth, iterations) == chosen,
-                        benchmark=(depth, iterations) == benchmark,
+                        default_configuration=(depth, iterations) == default_configuration,
                     )
                 checks.extend(runs)
         pd.DataFrame(checks).to_csv(out.with_stem(out.stem + "_test"), index=False)

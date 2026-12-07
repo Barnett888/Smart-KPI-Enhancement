@@ -7,8 +7,8 @@ from fixed_origin import run_year
 
 
 def run_study(raw, meta, model, validation_year, test_year, seeds, trials,
-              benchmark, suggest, run_options, output, year_end=False):
-    """Select by validation MAE, then compare with the benchmark on later deliveries."""
+              default_configuration, suggest, run_options, output, year_end=False):
+    """Select by validation MAE, then compare with the default configuration on later deliveries."""
     records = []
 
     def evaluate(year, phase, number, params):
@@ -45,7 +45,7 @@ def run_study(raw, meta, model, validation_year, test_year, seeds, trials,
 
     sampler = optuna.samplers.TPESampler(seed=42, n_startup_trials=5)
     study = optuna.create_study(direction="minimize", sampler=sampler)
-    study.enqueue_trial(benchmark)
+    study.enqueue_trial(default_configuration)
 
     def objective(trial):
         return evaluate(validation_year, "validation", trial.number, suggest(trial))
@@ -54,10 +54,10 @@ def run_study(raw, meta, model, validation_year, test_year, seeds, trials,
     best = study.best_trial
     if test_year is not None:
         evaluate(test_year, "test", best.number, best.params)
-        if best.params != benchmark:
-            evaluate(test_year, "test", 0, benchmark)
+        if best.params != default_configuration:
+            evaluate(test_year, "test", 0, default_configuration)
     frame = pd.DataFrame(records)
-    for column, params in [("selected", best.params), ("benchmark", benchmark)]:
+    for column, params in [("selected", best.params), ("default_configuration", default_configuration)]:
         frame[column] = frame[list(params)].eq(pd.Series(params)).all(axis=1)
     output.parent.mkdir(parents=True, exist_ok=True)
     frame.to_csv(output, index=False)
