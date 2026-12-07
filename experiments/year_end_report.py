@@ -1,4 +1,6 @@
 """Verify and summarize the December 31 snapshot on the common held-out endpoints."""
+from calendar import month_name
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -20,7 +22,13 @@ def draw_histories(raw, cases, year, products, filename):
         subset = raw.loc[(raw.YEAR == year) & (raw.BU == bu)
                          & raw.batch.isin(cases.loc[cases.origin == age, "batch"])]
         key = subset.batch.min()
-        y = subset[subset.batch == key].set_index("IFIR_DAY").IFIR_RATE * 100
+        batch = subset.loc[subset.batch == key].set_index("IFIR_DAY")
+        if title is None:
+            fields = batch.loc[0]
+            bu = fields.BU.title().replace(" Nb", " notebook").replace(" Dt", " desktop")
+            title = (f"{month_name[fields.MONTH]} {fields.YEAR}\n{bu}\n"
+                     f"{fields.SEGMENT2.title()} channel\nRegion: {fields.GEO}")
+        y = batch.IFIR_RATE * 100
         ax.step(y.loc[:age].index, y.loc[:age], where="post", color="#154b89", lw=1.6)
         ax.step(y.loc[age:].index, y.loc[age:], where="post", color="#ad5d25", ls="--", lw=1.1)
         ax.plot(age, y.loc[age], "o", ms=4, color="#154b89")
@@ -33,6 +41,12 @@ def draw_histories(raw, cases, year, products, filename):
     axes[0].set_ylabel("Incidents per 100 devices", fontsize=8)
     fig.savefig(ROOT / "docs/figures" / filename)
     plt.close(fig)
+
+
+def draw_task_examples(raw, cases):
+    products = [("COMMERCIAL NB", 92, None), ("CONSUMER NB", 61, None),
+                ("GLOBAL DT", 31, None), ("CHROMEBOOK", 0, None)]
+    draw_histories(raw, cases, 2024, products, "year_end_task.pdf")
 
 
 def main():
@@ -88,7 +102,7 @@ def main():
     result = per_seed.groupby("model")[["mae","mse","r2","signed_rpe"]].mean().sort_values("mae")
     result.to_csv(OUT / "metrics.csv")
     print(result.to_string())
-    draw_histories(raw,test,2024,[("GLOBAL DT",31,"November desktops"),("CONSUMER NB",61,"October consumer notebooks")],"year_end_task.pdf")
+    draw_task_examples(raw, test)
     draw_histories(raw,test,2024,[("CHROMEBOOK",92,"Chromebooks"),("GLOBAL DT",61,"Desktops"),
                                   ("CONSUMER NB",31,"Consumer"),("COMMERCIAL NB",0,"Commercial")],"year_end_contexts.pdf")
     fig,ax=plt.subplots(figsize=(6,4.6),layout="constrained")
