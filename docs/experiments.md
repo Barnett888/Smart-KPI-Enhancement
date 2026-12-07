@@ -6,13 +6,13 @@
 | Single seed, all six models, tree ablations and the persistence baseline | `./run-local experiments/fixed_origin.py` |
 | Check the full forecast and its manifest | `./run-local experiments/verify_fixed_origin.py` |
 | Test whether future outcomes or input order affect predictions | `./run-local experiments/check_origin_inputs.py` |
-| Compare tree hyperparameters on a held-out cohort year | `./run-local experiments/tune_trees.py` |
+| Fit tree or deep-learning models separately | `./run-local experiments/train_trees.py` or `./run-local experiments/train_neural.py` |
+| Tune trees using Optuna | `./run-local experiments/tune_trees.py --optuna --year 2022 --test-year 2024` |
+| Tune deep-learning models using Optuna | `./run-local experiments/tune_neural.py` |
 
 The main benchmark computes metrics separately at each seed, using identical folds and scoring rows. Tree estimator initialization uses the base seed. Neural training and tree forecast perturbations use base seed plus cohort year in the backtest and the base seed for the final fit. The `*_by_seed.csv` files retain individual scores. The `*_summary.csv` files report mean and sample SD over the runs (denominator *n* − 1). The model forecasts for open batches remain available separately for each seed.
 
-Tree tuning averages the benchmark seeds.
-
-The [tree tuning study](#tree-hyperparameter-tuning) evaluates the effect of capacity separately from the common-capacity benchmark.
+The [tree capacity study](#tree-hyperparameter-tuning) and [expanded Optuna studies](#expanded-optuna-searches) use chronological validation and average the three benchmark seeds.
 
 
 ## Forecast files
@@ -93,6 +93,28 @@ The gallery uses the observed day-120 outcome **only after forecasting**, to ran
 | CatBoost | 5 / 128 | 0.4418 | 0.5789 | 0.5789 |
 
 The table uses incidents per 100 devices. CSV files store incidents per device. The [grid summary](reference/trees.csv), [validation scores by seed](reference/trees_by_seed.csv) and [2024 scores by seed](reference/trees_test.csv) are included for comparison. The gallery uses the original common-capacity fits. The pooled increment model estimates its pooling strength by moments on each training fold and has no tree-depth or iteration settings.
+
+### Expanded Optuna searches
+
+```bash
+./run-local experiments/tune_trees.py --optuna --year 2022 --test-year 2024 --output docs/reference/optuna/tree.csv
+./run-local experiments/tune_neural.py --year 2022 --test-year 2024 --output-dir docs/reference/optuna
+```
+
+Each model has its own 15-trial Optuna TPE study (sampler seed 42, five startup trials including the original benchmark). For trees we search depth 2–8 inclusive, 32/64/128/256 boosting iterations and a log-scaled learning rate from 0.01 to 0.2. For neural models we search hidden width 8/16/32/64, 50/100/200 optimizer steps and a log-scaled learning rate from 0.0001 to 0.005. We also vary the number of DeepAR LSTM layers (1/2/3), TFT attention heads (1/2/4) or TiDE decoder output units (4/8/16/32). The neural context and output block stay at 14 and seven days.
+
+Each trial scores all observed forecast rows from the four issue days on the 2022 cohort. The objective is MAE averaged over seeds 17, 42 and 73. After selection, the selected and original settings are refitted for 2024. The [per-model results](reference/optuna/) report the sampled parameters, cutoff, row count, seed and selected/benchmark flags, plus MAE, MSE, signed RPE and R². These cohort diagnostics weight every observed forecast row equally. RPE uses positive recorded rates only. Foundation-model experiments use their existing training and inference entry points.
+
+Held-out comparison in incidents per device (learning rates rounded here):
+
+| Model | Validation-selected settings | 2022 validation MAE | 2024 selected MAE | 2024 benchmark MAE |
+|---|---|---:|---:|---:|
+| LightGBM | max_depth=5, n_estimators=32, learning_rate=0.14552 | 0.004390 | 0.016561 | 0.026569 |
+| XGBoost | max_depth=5, n_estimators=32, learning_rate=0.13053 | 0.004033 | 0.004871 | 0.005672 |
+| CatBoost | max_depth=7, n_estimators=256, learning_rate=0.11216 | 0.004323 | 0.005639 | 0.005789 |
+| DeepAR | hidden_size=8, learning_rate=0.00010443, steps=50, lstm_n_layers=2 | 0.005887 | 0.016954 | 0.128438 |
+| TFT | hidden_size=32, learning_rate=0.0015267, steps=200, n_head=2 | 0.004904 | 0.021301 | 0.017534 |
+| TiDE | hidden_size=16, learning_rate=0.00010238, steps=50, decoder_output_dim=32 | 0.016336 | 0.021974 | 0.036254 |
 
 ## Zero-shot and few-shot Chronos-2 across four issue days
 

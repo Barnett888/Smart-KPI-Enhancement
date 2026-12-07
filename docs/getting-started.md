@@ -38,12 +38,12 @@ To reproduce one model on its own at seed 42 (use `--seed` to change it), copy i
 
 | Model | Benchmark configuration | Standalone command |
 |---|---|---|
-| LightGBM | 128 boosting iterations, depth 5 | `./run-local experiments/fixed_origin.py --models LightGBM --output .cache/by-model/LightGBM` |
-| XGBoost | 128 boosting iterations, depth 5, histogram tree method | `./run-local experiments/fixed_origin.py --models XGBoost --output .cache/by-model/XGBoost` |
-| CatBoost | 128 boosting iterations, depth 5 | `./run-local experiments/fixed_origin.py --models CatBoost --output .cache/by-model/CatBoost` |
-| DeepAR | One LSTM layer, 16 hidden units, 16 sampled trajectories | `./run-local experiments/fixed_origin.py --models DeepAR --output .cache/by-model/DeepAR` |
-| TFT | Temporal Fusion Transformer, hidden size 16, one attention head | `./run-local experiments/fixed_origin.py --models TFT --output .cache/by-model/TFT` |
-| TiDE | Time-series dense encoder, hidden size 16, decoder output size 8 | `./run-local experiments/fixed_origin.py --models TiDE --output .cache/by-model/TiDE` |
+| LightGBM | 128 boosting iterations, depth 5 | `./run-local experiments/train_trees.py --models LightGBM --output .cache/by-model/LightGBM` |
+| XGBoost | 128 boosting iterations, depth 5, histogram tree method | `./run-local experiments/train_trees.py --models XGBoost --output .cache/by-model/XGBoost` |
+| CatBoost | 128 boosting iterations, depth 5 | `./run-local experiments/train_trees.py --models CatBoost --output .cache/by-model/CatBoost` |
+| DeepAR | One LSTM layer, 16 hidden units, 16 sampled trajectories | `./run-local experiments/train_neural.py --models DeepAR --output .cache/by-model/DeepAR` |
+| TFT | Temporal Fusion Transformer, hidden size 16, one attention head | `./run-local experiments/train_neural.py --models TFT --output .cache/by-model/TFT` |
+| TiDE | Time-series dense encoder, hidden size 16, decoder output size 8 | `./run-local experiments/train_neural.py --models TiDE --output .cache/by-model/TiDE` |
 
 Verify any standalone run by passing its directory to the verifier. For example:
 

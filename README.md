@@ -39,7 +39,7 @@ The chapter’s [overall tables](docs/reference/overall_metrics.csv) give each b
 
 The historical evaluation has 2,274 batches, 8,858 eligible batch–issue-day pairs, 484,409 predicted daily values per setting and 468,368 recorded outcomes. The 2,110 completed batches each contribute four endpoint forecasts. Trees, neural models and adapted foundation models use three training seeds. The three Chronos-3 inference configurations reproduced identical paths at seeds 17, 42 and 73.
 
-Start with the [six-model CPU walkthrough](docs/getting-started.md), then follow the [experiment guide](docs/experiments.md) for the increment models, tree tuning, foundation models, text experiment and coverage checks. After generating the forecast files, run:
+Start with the [six-model CPU walkthrough](docs/getting-started.md), then follow the [experiment guide](docs/experiments.md) for the increment models, separate tree and neural Optuna studies, foundation models, text experiment and coverage checks. After generating the forecast files, run:
 
 ```bash
 ./run-local experiments/batch_atlas.py

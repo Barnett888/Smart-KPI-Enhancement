@@ -12,3 +12,4 @@ catboost==1.2.10
 torch==2.15.0
 neuralforecast==3.3.0
 pytorch-lightning==2.6.6
+optuna==5.1.0

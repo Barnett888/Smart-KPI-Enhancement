@@ -22,3 +22,8 @@ forecasts/increments/
 forecasts/chronos_adaptation/
 forecasts/timesfm_adaptation/
 forecasts/chronos3_small/
+
+forecasts/trees_training/
+forecasts/neural_training/
+forecasts/tuning/
+forecasts/tuning_*.csv

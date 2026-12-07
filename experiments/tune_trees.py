@@ -51,6 +51,8 @@ def main():
         type=int,
         help="Compare selected and benchmark settings on a later cohort year",
     )
+    parser.add_argument("--optuna", action="store_true", help="Run the expanded adaptive search")
+    parser.add_argument("--trials", type=int, default=15, help="Optuna trials per model")
     args = parser.parse_args()
     if min(args.depths + args.iterations) < 1:
         parser.error("Depths and iterations must be positive.")
@@ -78,6 +80,24 @@ def main():
                 "Validation outcomes must be available before the test year's training cutoff."
             )
     models = list(dict.fromkeys(args.models))
+    if args.optuna:
+        from tuning_study import run_study, validate_design
+
+        validate_design(raw, year, args.test_year, args.seeds, args.trials)
+        benchmark = {"max_depth": 5, "n_estimators": 128, "learning_rate": 0.05}
+
+        def suggest(trial):
+            return {
+                "max_depth": trial.suggest_int("max_depth", 2, 8),
+                "n_estimators": trial.suggest_categorical("n_estimators", [32, 64, 128, 256]),
+                "learning_rate": trial.suggest_float("learning_rate", 0.01, 0.2, log=True),
+            }
+
+        for name in models:
+            run_study(raw, meta, name, year, args.test_year, args.seeds, args.trials,
+                      benchmark, suggest, lambda p: {"steps": 0, "tree_settings": p},
+                      args.output.with_stem(f"{args.output.stem}_{name}"))
+        return
     results = []
     for depth, iterations in product(
         sorted(set(args.depths)), sorted(set(args.iterations))
