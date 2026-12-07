@@ -38,7 +38,7 @@ python experiments/year_end_foundations.py chronos3 --fixed-ages
 ./run-local experiments/fixed_age_comparison.py summarize
 ```
 
-Figure 6.3 uses the following seed-42 path runs (one deterministic run for pooled increments). Run each foundation-model command in its own environment. The plot checks all ten models' day-120 values against the published fixed-age endpoints before selecting the September, October and November batches closest to their respective monthly median final rates. Each column identifies its batch by the five delivery fields. The bottom row shows the full observed history.
+Figure 6.3 uses the following seed-42 path runs (one deterministic run for pooled increments). Run each foundation-model command in its own environment. The plot checks all ten models' day-120 values against the published fixed-age endpoints before selecting the September, October and November batches closest to their respective monthly median final rates. Each column identifies its batch by the five delivery fields. Each panel overlays its forecast paths on the full observed history.
 
 ```bash
 ./run-local experiments/fixed_age_comparison.py figure-paths
