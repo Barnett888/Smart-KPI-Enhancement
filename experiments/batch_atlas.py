@@ -227,7 +227,6 @@ def main():
         support.scored_days, [index.at[b, "last_day"] - s for b, s in expected]
     )
     assert scores.groupby(level=["batch", "origin"]).size().eq(sum(len(names) for _, names in FAMILIES)).all()
-    index.to_csv(OUT / "index.csv")
     result = scores.join(support, on=["batch", "origin"]).join(index, on="batch")
     result.to_csv(
         OUT / "batch-scores.csv.gz",

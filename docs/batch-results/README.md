@@ -1,6 +1,6 @@
 # All 2,274 batch forecasts
 
-Start with the [daily MAE table, one row per batch](daily-mae-by-batch.csv). Its 21 model columns average that batch’s available issue-day scores. Use the [batch index](index.csv) to find a product, channel, region and delivery month. Open its delivery-year PDF and go to the one-based page in `atlas_page`. Each page shows one batch and all forecast issue days it reached. The six columns show tree models, deep learning, Chronos-2, TimesFM 2.5, Chronos-3 Small and increment baselines. The black curve with dots follows recorded IFIR; it ends when the available data end. Forecasts continue to day 120. Vertical scales are local to each panel. Stochastic curves use seed 42.
+Start with the [daily MAE table, one row per batch](daily-mae-by-batch.csv). Its 21 model columns average that batch’s available issue-day scores. Filter the same table by product, channel, region and delivery month. Open its delivery-year PDF and go to the one-based page in `atlas_page`. Each page shows one batch and all forecast issue days it reached. The six columns show tree models, deep learning, Chronos-2, TimesFM 2.5, Chronos-3 Small and increment baselines. The black curve with dots follows recorded IFIR; it ends when the available data end. Forecasts continue to day 120. Vertical scales are local to each panel. Stochastic curves use seed 42.
 
 | Delivery year | PDF, one page per batch |
 |---|---:|

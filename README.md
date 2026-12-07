@@ -1,5 +1,7 @@
 # Forecasting Lenovo’s day-120 field incident rate
 
+![Device batches with a recorded incident-rate curve and its forecast](docs/smart-kpi.svg)
+
 On December 31, forecast the final cumulative incident rate once for every product batch still under observation. The reporting date fixes each batch’s available history. For September through December deliveries the last monitoring day is 92, 61, 31 or 0. Every method is scored against the manufacturer’s recorded day-120 IFIR, with equal weight per batch.
 
 | Stage | Model training cutoff | Reporting date | Open batches |
@@ -16,3 +18,11 @@ RQ1 also forecasts the same day-120 outcomes after monitoring days 30, 60 and 90
 The [CPU environment setup](docs/getting-started.md) and [earlier four-origin experiment record](docs/experiments.md) remain available.
 
 [RQ3 pooling ablation](docs/year-end.md#rq3-pooling-ablation) removes the historical age profile, batch adjustment and shrinkage one at a time on three annual cohorts.
+
+## Forecast figures
+
+The [chapter’s selected batch trajectories](docs/figures/year_end_rq1.pdf) show the recorded cumulative incident rate alongside forecasts. The [metric heatmaps](docs/figures/issue_age_ranks.pdf) compare performance across issue setups.
+
+[![Historical examples of recorded and forecast batch trajectories](docs/figures/gallery/forecast-example.png)](docs/figures/gallery/forecast-example.pdf)
+
+The [historical figure gallery](docs/figures/gallery/README.md) collects the original increment comparisons, model-error heatmap, Chronos panels and earlier chapter layouts. The [batch atlas](docs/batch-results/README.md) covers all 2,274 batches in the earlier four-origin experiment.
