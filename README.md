@@ -14,3 +14,5 @@ At the December 31 snapshot we evaluated three tuned trees, three tuned neural m
 RQ1 also forecasts the same day-120 outcomes after monitoring days 30, 60 and 90 for every one of the 172 batches. The four issue setups share the December 2023 training cutoff and the settings selected on December 2022 validation. [Compare all issue setups](docs/reference/year_end/issue_age_metrics.csv) · [Fixed-age forecasts by batch and seed](docs/reference/year_end/fixed_age_endpoints.parquet)
 
 The [CPU environment setup](docs/getting-started.md) and [earlier four-origin experiment record](docs/experiments.md) remain available.
+
+[RQ3 pooling ablation](docs/year-end.md#rq3-pooling-ablation) compares the historical profile, batch-specific ratio and partial pooling on three annual cohorts.

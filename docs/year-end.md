@@ -49,3 +49,9 @@ python experiments/year_end_foundations.py chronos3 --figure-paths
 ```
 
 Rebuild the [RQ1 rank heat map](figures/issue_age_ranks.pdf) from the unrounded issue-age scores with `./run-local experiments/plot_issue_age_ranks.py`.
+
+## RQ3 pooling ablation
+
+Run `./run-local experiments/pooling_ablation.py` to compare a common historical age profile, an unshrunk batch multiplier and the empirical Bayes multiplier. The three methods use identical training records and forecast the same day-120 outcomes for the December 2022, 2023 and 2024 cohorts, both at each reporting date and at fixed ages 30, 60 and 90. When the expected count is zero the ratio method uses the common profile. No settings are tuned. The runner checks the 2024 partial-pooling forecasts against the published Table 6.3 endpoints.
+
+[Batch-level forecasts, observed and expected additions, and shrinkage weights](reference/pooling_ablation/endpoints.parquet) · [Four metrics by year, issue setup and expected count](reference/pooling_ablation/scores.csv). Paired MAE differences subtract the comparator's MAE from partial pooling's MAE. Percentile intervals use 5,000 within-setup batch resamples and describe within-cohort uncertainty.
