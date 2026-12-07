@@ -8,23 +8,26 @@ import pandas as pd
 import torch
 from huggingface_hub import snapshot_download
 
-from forecast_panel import END, ROOT, load_panel, training_cutoff, year_end_cases
+from forecast_panel import COMPARISON_AGES, END, ROOT, load_panel, training_cutoff, year_end_cases
 
 OUT = ROOT / ".cache/year-end"
 
 
-def save(parts, model, seed):
+def save(parts, model, seed, output):
     result = pd.concat(parts, ignore_index=True)
-    if result.batch.duplicated().any() or not np.isfinite(result.forecast).all():
+    if result.duplicated(["batch", "origin"]).any() or not np.isfinite(result.forecast).all():
         raise ValueError("Invalid day-120 forecasts")
-    result.assign(model=model, seed=seed).to_csv(OUT / f"{model}_endpoints_{seed}.csv", index=False)
+    result.assign(model=model, seed=seed).to_csv(output / f"{model}_endpoints_{seed}.csv", index=False)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("family", choices=["chronos2", "chronos3", "timesfm"])
+    parser.add_argument("--fixed-ages", action="store_true",
+                        help="Issue at days 30, 60 and 90 for the same year-end cohort.")
     args = parser.parse_args()
-    OUT.mkdir(parents=True, exist_ok=True)
+    output = OUT / "fixed-ages" if args.fixed_ages else OUT
+    output.mkdir(parents=True, exist_ok=True)
     raw, _ = load_panel()
     year = 2024
     cohort = raw[raw.YEAR == year]
@@ -35,6 +38,9 @@ def main():
                  if len(g) >= 2}
     groups = list(cases.groupby("origin"))
     origins = sorted(cases.origin.unique())
+    # Keep adaptation origins fixed across experiments; vary only the test prefixes.
+    if args.fixed_ages:
+        groups = [(age, cases) for age in COMPARISON_AGES]
     torch.set_num_threads(4)
     torch.set_float32_matmul_precision("high")
     if args.family == "timesfm":
@@ -92,10 +98,10 @@ def main():
                     matched = run_origin(pipe, panel, s).xs(END, level="day")
                     for mode in controls:
                         controls[mode].append(end.assign(forecast=end.batch.map(matched[mode].droplevel("origin"))))
-            save(parts, name, seed)
+            save(parts, name, seed, output)
             for mode, rows in controls.items():
                 if rows:
-                    save(rows, "Chronos-3 Small, " + mode, seed)
+                    save(rows, "Chronos-3 Small, " + mode, seed, output)
             print(name, seed, len(cases), flush=True)
             del pipe
             gc.collect()

@@ -10,6 +10,7 @@ DATA = ROOT / "data" / "PCSD_BU_RAW_DATA.csv"
 OUTPUT = ROOT / "forecasts" / "fixed_origin"
 KEY = ["YEAR", "MONTH", "BU", "SEGMENT2", "GEO"]
 ORIGINS = (21, 51, 82, 110)
+COMPARISON_AGES = (30, 60, 90)
 END = 120
 SEED = 42
 WINDOW = 14

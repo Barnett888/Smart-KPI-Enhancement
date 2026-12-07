@@ -23,3 +23,17 @@ python experiments/year_end_foundations.py chronos3
 ```
 
 The report verifies the batch IDs, observed history lengths, forecast coverage and recorded endpoints against the raw data, then checks the selected tree and neural scores against the tuning logs. It fits the deterministic pooled model once. Outputs include the [endpoint predictions](reference/year_end/endpoints.parquet), [trial scores and hyperparameters](reference/year_end/tuning.csv), [scores by seed](reference/year_end/metrics_by_seed.csv) and [seed-averaged metrics](reference/year_end/metrics.csv). RPE is signed and uses positive observed endpoints.
+
+## RQ1 comparison of forecast issue ages
+
+The December 31 setup reproduces the operational snapshot. The fixed-age setups use the same 172 test batches and reveal only monitoring days 0 through 30, 60 or 90 before forecasting day 120. A fixed-age issue date depends on delivery month and can fall in 2025. All setups use records through December 2023 for fitting, the original validation-selected hyperparameters, and the same historical sampling and training schedule for foundation-model adaptation. Each setup is scored separately, with one endpoint per batch and seed.
+
+Run each foundation-model command in its corresponding environment. The summarizer checks every issue age and observed endpoint against the raw cohort, verifies the December 31 metrics against the published results, then writes the combined [scores](reference/year_end/issue_age_metrics.csv), [per-seed scores](reference/year_end/issue_age_metrics_by_seed.csv) and [additional batch-level predictions](reference/year_end/fixed_age_endpoints.parquet).
+
+```bash
+./run-local experiments/fixed_age_comparison.py forecast
+python experiments/year_end_foundations.py chronos2 --fixed-ages
+python experiments/year_end_foundations.py timesfm --fixed-ages
+python experiments/year_end_foundations.py chronos3 --fixed-ages
+./run-local experiments/fixed_age_comparison.py summarize
+```
