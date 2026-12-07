@@ -27,13 +27,18 @@ def main():
                         help="Issue at days 30, 60 and 90 for the same year-end cohort.")
     parser.add_argument("--figure-paths", action="store_true",
                         help="Save seed-42 daily paths for the fixed-age chapter figure.")
+    parser.add_argument("--replicate-2023", action="store_true",
+                        help="Repeat the RQ3 zero-shot and full-adaptation comparison for 2023.")
     args = parser.parse_args()
+    if args.replicate_2023 and (args.figure_paths or args.family == "chronos3"):
+        parser.error("The 2023 comparison uses Chronos-2 and TimesFM endpoints.")
     if args.figure_paths:
         args.fixed_ages = True
-    output = OUT / "fixed-ages" if args.fixed_ages else OUT
+    root = OUT / "replication-2023" if args.replicate_2023 else OUT
+    output = root / "fixed-ages" if args.fixed_ages else root
     output.mkdir(parents=True, exist_ok=True)
     raw, _ = load_panel()
-    year = 2024
+    year = 2023 if args.replicate_2023 else 2024
     cohort = raw[raw.YEAR == year]
     cases = year_end_cases(cohort, year)
     rates = cohort.pivot(index="batch", columns="IFIR_DAY", values="IFIR_RATE")
@@ -64,9 +69,10 @@ def main():
         encoder = snapshot_download("Qwen/Qwen3-Embedding-0.6B", revision=ENCODER_REVISION, local_files_only=True,
                                     allow_patterns=["*.json", "model.safetensors", "*.txt"], ignore_patterns=["*/*"])
 
+    fractions = [0, 100] if args.replicate_2023 else [0, 10, 50, 100]
     for seed in ((42,) if args.figure_paths else (17, 42, 73)):
         perm = np.random.default_rng(seed + year).permutation(sorted(histories))
-        for percent in ([0] if args.figure_paths or args.family == "chronos3" else [0, 10, 50, 100]):
+        for percent in ([0] if args.figure_paths or args.family == "chronos3" else fractions):
             name = {"timesfm": "TimesFM 2.5", "chronos2": "Chronos-2",
                     "chronos3": "Chronos-3 Small"}[args.family]
             name += ", " + (f"{percent}%" if percent else "zero-shot")

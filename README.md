@@ -45,6 +45,8 @@ Signed relative percentage error (RPE) measures directional bias, so overpredict
 
 The [pooling ablation](docs/year-end.md#rq3-pooling-ablation) tests how the historical age profile, batch adjustment and shrinkage contribute to forecast accuracy across three delivery years.
 
+Across the 2023 and 2024 replications, full fine-tuning improved MAE, MSE, R² and relative bias for Chronos-2 and TimesFM at days 30 and 60. At day 90, both models had lower MAE zero-shot in both years. Pooled increments were nondominated in all eight year-by-setup comparisons. Here a method dominates a competitor when it matches or improves all four scores and improves at least one. [Two-year results and paired intervals](docs/reference/year_replication/)
+
 ## Environment setup
 
 Use Bash on x86-64 Linux or WSL2. The reported runs used Python 3.13.18, CPU PyTorch for trees, neural models and pooled increments, and a CUDA 13.2 build of PyTorch on an NVIDIA GPU with 8 GB of memory for foundation models. Run the commands below from the repository root. The checkout includes the original Lenovo records in `data/PCSD_BU_RAW_DATA.csv`.
@@ -136,5 +138,18 @@ done
 ./run-local experiments/plot_year_end_paths.py
 ./run-local experiments/pooling_ablation.py
 ```
+
+**5. Repeat the focused RQ3 comparison across reporting years.** For 2023, run zero-shot inference and full adaptation with both foundation models. Reuse the published 2024 forecasts for the same settings. Fit CatBoost with its fixed reference configuration separately in each year. The summarizer checks the issue age, observed prefix endpoint, day-120 outcome, test batches and seeds before computing the four scores and paired uncertainty intervals.
+
+```bash
+for family in chronos2 timesfm; do
+  ".cache/envs/$family/bin/python" experiments/year_end_foundations.py "$family" --replicate-2023
+  ".cache/envs/$family/bin/python" experiments/year_end_foundations.py "$family" --replicate-2023 --fixed-ages
+done
+./run-local experiments/replicate_years.py trees
+./run-local experiments/replicate_years.py summarize
+```
+
+[Two-year forecasts](docs/reference/year_replication/endpoints.parquet) · [Scores and nondominated methods](docs/reference/year_replication/scores.csv) · [Paired metric differences and 95% intervals](docs/reference/year_replication/paired_differences.csv)
 
 The [year-end results directory](docs/reference/year_end/) contains trial records, endpoint predictions and per-seed and seed-averaged scores. The [ablation results](docs/reference/pooling_ablation/) contain batch-level predictions and paired comparisons. The [evaluation protocol](docs/year-end.md) explains how the scripts construct the splits and score the forecasts.
