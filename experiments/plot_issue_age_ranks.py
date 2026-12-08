@@ -1,7 +1,9 @@
-"""Draw the RQ1 heat map from the unrounded scores used in Table 6.3."""
+"""Draw the ranked RQ1 heatmap from the unrounded full-horizon scores."""
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.backends.backend_pdf import PdfPages
+from PIL import Image
 from matplotlib.colors import BoundaryNorm, ListedColormap
 
 from forecast_panel import ROOT
@@ -28,48 +30,57 @@ def main():
     cmap = ListedColormap(plt.colormaps["Blues"](np.linspace(.97, .14, levels)))
     norm = BoundaryNorm(np.arange(.5, levels + 1.5), levels)
     plt.rcParams.update({"font.family": "DejaVu Sans", "pdf.fonttype": 42})
-    fig, ax = plt.subplots(figsize=(12.4, 10.8), layout="constrained")
-    ax.set_aspect("equal")
-    for i, setup in enumerate(SETUPS):
-        values = scores.loc[setup].loc[MODELS]
-        ordering = values.assign(signed_rpe=values.signed_rpe.abs(), r2=-values.r2)
-        ranks = ordering.rank(method="min")
-        left = i * len(METRICS)
-        ax.pcolormesh(np.arange(left, left + len(METRICS) + 1), np.arange(levels + 1), ranks,
-                      cmap=cmap, norm=norm, edgecolors="white", linewidth=.6)
-        title = "Dec 31, 2024" if i == 0 else setup
-        ax.text(left + len(METRICS) / 2, -.95, title, ha="center", va="bottom", weight="bold",
-                color="#193955", fontsize=11, clip_on=False)
-        for row in range(levels):
-            for col, metric in enumerate(METRICS):
-                value = values.iat[row, col]
-                if metric == "signed_rpe":
-                    label = f"{value:+.2f}"
-                elif metric == "mape":
-                    label = f"{value:.2f}"
-                elif metric in ("mae", "mse"):
-                    label = f"{1000 * value:.3f}"
-                else:
-                    label = f"{value:.3f}"
-                rank = ranks.iat[row, col]
-                ax.text(left + col + .5, row + .5, label, ha="center", va="center",
-                        fontsize=6.8, weight="bold" if rank <= 3 else "normal",
-                        color="white" if rank <= 9 else "#10263b")
-    for edge in range(len(METRICS), len(METRICS) * len(SETUPS), len(METRICS)):
-        ax.axvline(edge, color="white", lw=2.6)
-    for edge in (1, 4, 7, 11):
-        ax.axhline(edge, color="white", lw=1.5)
-    ax.set_ylim(levels, 0)
-    ax.set_yticks(np.arange(levels) + .5, labels)
-    ax.set_xticks(np.arange(len(METRICS) * len(SETUPS)) + .5, ["RPE %", "MAPE %", "MAE", "MSE", "$R^2$"] * len(SETUPS))
-    ax.xaxis.tick_top()
-    ax.tick_params(length=0, pad=4, labelsize=9)
-    ax.spines[:].set_visible(False)
-    ax.set_xlabel("MAE and MSE × 1,000     ·     Darker blue = better rank within column     ·     Bold = top three",
-                  fontsize=9, labelpad=10)
-    for suffix in ("pdf", "png"):
-        fig.savefig(ROOT / f"docs/figures/issue_age_ranks.{suffix}", dpi=180, bbox_inches="tight")
-    plt.close(fig)
+    headings = [
+        ("Mixed horizons (28, 59, 89 or 120 days)", "Issued December 31, 2024. Scoring starts January 1 and ends at batch day 120."),
+        ("90-day horizon", "Observed through day 30. Scored on days 31–120."),
+        ("60-day horizon", "Observed through day 60. Scored on days 61–120."),
+        ("30-day horizon", "Observed through day 90. Scored on days 91–120."),
+    ]
+    output = ROOT / "docs/figures/issue_age_ranks"
+    edges = np.cumsum([0, 75, 69, 58, 58, 55])
+    centers = (edges[:-1] + edges[1:]) / 2
+    previews = []
+    with PdfPages(output.with_suffix(".pdf")) as pdf:
+        for start in (0, 2):
+            fig, axes = plt.subplots(2, 1, figsize=(6, 7.65), dpi=160)
+            fig.subplots_adjust(left=.265, right=.995, top=.91, bottom=.01, hspace=.34)
+            for i, ax in enumerate(axes, start=start):
+                values = scores.loc[SETUPS[i]].loc[MODELS]
+                ranks = values.assign(signed_rpe=values.signed_rpe.abs(), r2=-values.r2).rank(method="min")
+                ax.pcolormesh(edges, np.arange(levels + 1), ranks, cmap=cmap, norm=norm, edgecolors="white", linewidth=.45)
+                title, subtitle = headings[i]
+                ax.text(0, 1.18, title, transform=ax.transAxes, fontsize=12, weight="bold")
+                ax.text(-.35, 1.105, subtitle, transform=ax.transAxes, fontsize=9.5)
+                for row, model in enumerate(MODELS):
+                    for col, metric in enumerate(METRICS):
+                        value = values.loc[model, metric]
+                        if metric == "signed_rpe":
+                            label = f"{value:+.2f}"
+                        elif metric == "mape":
+                            label = f"{value:.2f}"
+                        else:
+                            scale = 1000 if metric in ("mae", "mse") else 1
+                            label = f"{scale * value:.3f}"
+                        rank = ranks.loc[model, metric]
+                        ax.text(centers[col], row + .5, f"{label} ({int(rank)})", ha="center", va="center",
+                                fontsize=10.5, fontfamily="STIXGeneral", weight="bold" if rank <= 3 else "normal",
+                                color="white" if rank <= 8 else "#10263b")
+                for edge in (1, 4, 7, 11):
+                    ax.axhline(edge, color="white", lw=1.4)
+                ax.set_ylim(levels, 0)
+                ax.set_yticks(np.arange(levels) + .5, labels)
+                ax.set_xticks(centers, ["RPE %", "MAPE %", "MAE", "MSE", "$R^2$"])
+                ax.xaxis.tick_top()
+                ax.tick_params(length=0, pad=3, labelsize=10)
+                ax.spines[:].set_visible(False)
+            pdf.savefig(fig)
+            fig.canvas.draw()
+            previews.append(Image.fromarray(np.asarray(fig.canvas.buffer_rgba())).convert("RGB"))
+            plt.close(fig)
+    preview = Image.new("RGB", (sum(page.width for page in previews), previews[0].height), "white")
+    for i, page in enumerate(previews):
+        preview.paste(page, (i * page.width, 0))
+    preview.save(output.with_suffix(".png"))
 
 
 if __name__ == "__main__":
