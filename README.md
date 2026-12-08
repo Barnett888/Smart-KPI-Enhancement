@@ -18,11 +18,11 @@ On December 31, forecast the final cumulative incident rate once for every produ
 | Hyperparameter selection | December 31, 2021 | December 31, 2022 | 170 |
 | Held-out evaluation | December 31, 2023 | December 31, 2024 | 172 |
 
-At the December 31 reporting date we evaluated three tuned trees, three tuned neural models, pooled increments and eleven foundation-model settings. Each stochastic setting used seeds 17, 42 and 73. CatBoost achieved the lowest held-out MAE (0.006221 incidents per device), followed by pooled increments (0.007824) and zero-shot Chronos-3 Small (0.007898). CatBoost’s mean signed RPE was +229.9%. One September delivery contained a single device with one eventual incident. Excluding that batch in a sensitivity check gave MAE 0.005961 for CatBoost and 0.002027 for pooled increments. The published scores include all 172 batches.
+At the December 31 reporting date we evaluated three tuned trees, three tuned neural models, pooled increments and eleven foundation-model settings. Each stochastic setting used seeds 17, 42 and 73. At day 120, CatBoost achieved the lowest held-out MAE (0.006221 incidents per device), followed by pooled increments (0.007824) and zero-shot Chronos-3 Small (0.007898). CatBoost’s mean signed RPE was +229.9%. One September delivery contained a single device with one eventual incident. Excluding that batch in a sensitivity check gave MAE 0.005961 for CatBoost and 0.002027 for pooled increments. The published scores include all 172 batches.
 
 [Reproduce the year-end evaluation](docs/year-end.md) · [All four metrics](docs/reference/year_end/metrics.csv) · [Model ranking](docs/figures/year_end_accuracy.pdf) · [Per-batch predictions and recorded outcomes](docs/reference/year_end/endpoints.parquet) · [Validation trials](docs/reference/year_end/tuning.csv) · [Observed and forecast endpoints](docs/figures/year_end_predictions.pdf)
 
-RQ1 also forecasts the same day-120 outcomes after monitoring days 30, 60 and 90 for every one of the 172 batches. The four issue setups share the December 2023 training cutoff and the settings selected on December 2022 validation. [Compare all issue setups](docs/reference/year_end/issue_age_metrics.csv) · [Fixed-age forecasts by batch and seed](docs/reference/year_end/fixed_age_endpoints.parquet)
+RQ1 evaluates the daily IFIR through day 120 after monitoring days 30, 60 and 90 for every one of the 172 batches. The four issue setups share the December 2023 training cutoff and the settings selected on December 2022 validation. [Compare all issue setups over the forecast horizon](docs/reference/year_end/horizon_metrics.csv) · [Fixed-age forecasts by batch and seed](docs/reference/year_end/fixed_age_endpoints.parquet)
 
 ## Recorded and forecast batch trajectories
 
@@ -30,18 +30,18 @@ RQ1 also forecasts the same day-120 outcomes after monitoring days 30, 60 and 90
 
 Each column follows one product batch. Read down the column to see how the forecast changes as more incidents become known. The dark line traces the recorded IFIR through day 120. The colored lines show forecasts made with the history available on the indicated issue day.
 
-## Forecast results
+## Accuracy over the forecast horizon
 
 | Forecast issued | Model with signed RPE closest to zero | Signed RPE | Model with lowest MAE | MAE (incidents/device) |
 |---|---|---:|---|---:|
-| December 31 | Chronos-2, 50% | -10.99% | CatBoost | 0.006221 |
-| Day 30 | Chronos-2, 100% | +0.11% | CatBoost | 0.006411 |
-| Day 60 | Chronos-2, 100% | +0.17% | CatBoost | 0.006228 |
-| Day 90 | TimesFM 2.5, 50% | +0.43% | Pooled increments | 0.006112 |
+| December 31 | Chronos-2, 50% | +23.99% | Chronos-2, 50% | 0.004306 |
+| Day 30 | Pooled increments | +9.59% | Pooled increments | 0.001962 |
+| Day 60 | Pooled increments | -4.06% | Pooled increments | 0.002034 |
+| Day 90 | Chronos-2, 10% | +0.14% | Pooled increments | 0.003134 |
 
-Signed relative percentage error (RPE) measures directional bias, so overprediction and underprediction can cancel across batches. MAE measures the size of the error regardless of direction. Each square in Figure 6.4 gives the score across the 172 held-out batches. MAE and MSE are multiplied by 1,000 as in Table 6.3. Darker blue indicates a better rank within a column. [Full metric table](docs/reference/year_end/issue_age_metrics.csv)
+Signed relative percentage error (RPE) measures directional bias, so overprediction and underprediction can cancel across batches. MAE measures the size of the error regardless of direction. Each square in Figure 6.4 gives the score across the 172 held-out batches. MAE and MSE are multiplied by 1,000 as in Table 6.3. Darker blue indicates a better rank within a column. [Full metric table](docs/reference/year_end/horizon_metrics.csv)
 
-[![Seed-averaged values of four metrics for the December 31, day-30, day-60 and day-90 forecasts](docs/figures/issue_age_ranks.png)](docs/figures/issue_age_ranks.pdf)
+[![Seed-averaged values of five metrics for the December 31, day-30, day-60 and day-90 forecasts](docs/figures/issue_age_ranks.png)](docs/figures/issue_age_ranks.pdf)
 
 The [pooling ablation](docs/year-end.md#rq3-pooling-ablation) tests how the historical age profile, batch adjustment and shrinkage contribute to forecast accuracy across three delivery years.
 
@@ -117,7 +117,7 @@ done
 ./run-local experiments/year_end_report.py
 ```
 
-**3. Repeat evaluation at fixed monitoring ages and draw Figure 6.4.** The same 172 test batches receive a day-120 forecast at each of days 30, 60 and 90. The summarizer joins those results to the December 31 evaluation and writes the four-setup scores used in Table 6.3.
+**3. Repeat evaluation at fixed monitoring ages and draw Figure 6.4.** The same 172 test batches receive a day-120 forecast at each of days 30, 60 and 90. The endpoint summarizer joins those results to the December 31 evaluation. For Table 6.3 and Figure 6.4, replay all daily forecasts, check their endpoints against the archived results and score each batch over its remaining days.
 
 ```bash
 ./run-local experiments/fixed_age_comparison.py forecast
@@ -125,6 +125,12 @@ for family in chronos2 timesfm chronos3; do
   ".cache/envs/$family/bin/python" experiments/year_end_foundations.py "$family" --fixed-ages
 done
 ./run-local experiments/fixed_age_comparison.py summarize
+./run-local experiments/fixed_age_comparison.py horizon-paths
+for family in chronos2 timesfm chronos3; do
+  ".cache/envs/$family/bin/python" experiments/year_end_foundations.py "$family" --horizon-paths
+  ".cache/envs/$family/bin/python" experiments/year_end_foundations.py "$family" --horizon-paths --fixed-ages
+done
+./run-local experiments/score_horizons.py
 ./run-local experiments/plot_issue_age_ranks.py
 ```
 

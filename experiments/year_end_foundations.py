@@ -29,7 +29,11 @@ def main():
                         help="Save seed-42 daily paths for the fixed-age chapter figure.")
     parser.add_argument("--replicate-2023", action="store_true",
                         help="Repeat the RQ3 zero-shot and full-adaptation comparison for 2023.")
+    parser.add_argument("--horizon-paths", action="store_true",
+                        help="Save daily forecasts for every seed and configuration in Table 6.3.")
     args = parser.parse_args()
+    if args.horizon_paths and (args.figure_paths or args.replicate_2023):
+        parser.error("Horizon scoring uses the full 2024 comparison.")
     if args.replicate_2023 and (args.figure_paths or args.family == "chronos3"):
         parser.error("The 2023 comparison uses Chronos-2 and TimesFM endpoints.")
     if args.figure_paths:
@@ -92,7 +96,7 @@ def main():
                 pipe = Chronos3Pipeline.from_pretrained(checkpoint, device_map="cuda")
                 pipe.text_encoder = Chronos3TextEncoder(pipe.model.text_config, device="cuda", model_id=encoder)
             parts, controls = [], {"matched": [], "text": []}
-            daily = []
+            daily, text_daily = [], []
             for s, group in groups:
                 ids = group.batch.to_numpy()
                 data = rates.loc[ids]
@@ -107,21 +111,34 @@ def main():
                 if args.figure_paths:
                     daily.append(frame[["batch", "origin", "day", "forecast"]])
                     continue
+                if args.horizon_paths:
+                    daily.append(frame[["batch", "origin", "day", "forecast"]])
                 end = frame.loc[frame.day == END, ["batch", "origin", "day", "actual", "forecast"]].copy()
                 end["origin_rate"] = end.batch.map(data[s])
                 parts.append(end)
                 if args.family == "chronos3":
                     panel = cohort[cohort.batch.isin(ids) & cohort.IFIR_DAY.le(s)]
-                    matched = run_origin(pipe, panel, s).xs(END, level="day")
+                    paths = run_origin(pipe, panel, s)
+                    if args.horizon_paths:
+                        text_daily.append(paths.text.rename("forecast").reset_index())
+                    matched = paths.xs(END, level="day")
                     for mode in controls:
                         controls[mode].append(end.assign(forecast=end.batch.map(matched[mode].droplevel("origin"))))
             if args.figure_paths:
                 label = "Chronos-3 Small, text" if args.family == "chronos3" else name
                 pd.concat(daily).to_parquet(output / f"{label}_paths.parquet", index=False)
                 continue
-            save(parts, name, seed, output)
+            if args.horizon_paths:
+                directory = ROOT / ".cache/horizon"
+                directory.mkdir(parents=True, exist_ok=True)
+                for label, paths in [(name, daily), ("Chronos-3 Small, text", text_daily)]:
+                    if paths:
+                        pd.concat(paths, ignore_index=True).to_parquet(
+                            directory / f"{label}_{seed}_{args.fixed_ages}.parquet", index=False)
+            else:
+                save(parts, name, seed, output)
             for mode, rows in controls.items():
-                if rows:
+                if rows and not args.horizon_paths:
                     save(rows, "Chronos-3 Small, " + mode, seed, output)
             print(name, seed, len(cases), flush=True)
             del pipe

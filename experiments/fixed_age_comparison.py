@@ -14,12 +14,13 @@ CPU_MODELS = (*TREE_MODELS, *NEURAL_MODELS, "Pooled increments")
 COLUMNS = ["model", "seed", "batch", "origin", "origin_rate", "day", "actual", "forecast"]
 
 
-def forecast_cpu(figure_paths=False):
+def forecast_cpu(figure_paths=False, horizon_paths=False, fixed_ages=True):
     raw, meta = load_panel()
     train = raw[raw.report_date <= training_cutoff(raw, 2024)]
     cohort = raw[raw.YEAR == 2024]
     cases = year_end_cases(cohort, 2024)
-    cases = pd.concat([cases.assign(origin=age) for age in COMPARISON_AGES], ignore_index=True)
+    if fixed_ages:
+        cases = pd.concat([cases.assign(origin=age) for age in COMPARISON_AGES], ignore_index=True)
     cases["scenario"] = cases.index
     trials = pd.read_csv(REFERENCE / "tuning.csv", float_precision="round_trip")
     CACHE.mkdir(parents=True, exist_ok=True)
@@ -45,6 +46,12 @@ def forecast_cpu(figure_paths=False):
             name = "PooledAgeProfile" if pooled else model
             frame = forecast_cases(train, cohort, meta, cases, [name], steps,
                                    seed + 2024, tree_seed=seed, **settings)
+            if horizon_paths:
+                output = ROOT / ".cache/horizon"
+                output.mkdir(parents=True, exist_ok=True)
+                frame[["batch", "origin", "day", name]].rename(columns={name: "forecast"}).to_parquet(
+                    output / f"{model}_{seed}_{fixed_ages}.parquet", index=False)
+                continue
             if figure_paths:
                 frame[["batch", "origin", "day", name]].rename(columns={name: "forecast"}).to_parquet(
                     CACHE / f"{model}_paths.parquet", index=False)
@@ -99,9 +106,12 @@ def summarize():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["forecast", "figure-paths", "summarize"])
+    parser.add_argument("action", choices=["forecast", "figure-paths", "horizon-paths", "summarize"])
     args = parser.parse_args()
-    if args.action != "summarize":
+    if args.action == "horizon-paths":
+        for fixed_ages in (False, True):
+            forecast_cpu(horizon_paths=True, fixed_ages=fixed_ages)
+    elif args.action != "summarize":
         forecast_cpu(figure_paths=args.action == "figure-paths")
     else:
         summarize()
