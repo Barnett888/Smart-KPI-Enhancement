@@ -21,7 +21,7 @@ YEARS = [2023, 2024]
 SETUPS = ["December 31", *[f"Day {age}" for age in COMPARISON_AGES]]
 
 
-def trees():
+def trees(horizon=False):
     raw, meta = load_panel()
     CACHE.mkdir(exist_ok=True, parents=True)
     parts = []
@@ -35,11 +35,18 @@ def trees():
             for seed in DEFAULT_SEEDS:
                 paths = forecast_cases(train, panel, meta, cases, ["CatBoost"], 0, seed + year,
                                        tree_seed=seed, tree_settings=dict(max_depth=5, n_estimators=128, learning_rate=.05))
+                if horizon:
+                    directory = ROOT / ".cache/horizon" / str(year)
+                    directory.mkdir(parents=True, exist_ok=True)
+                    paths.rename(columns={"CatBoost": "forecast"})[["batch", "origin", "day", "forecast"]].to_parquet(
+                        directory / f"{TREE}_{seed}_{not is_snapshot}.parquet", index=False)
+                    continue
                 end = paths.loc[paths.day.eq(END), ["batch", "origin", "actual", "CatBoost"]]
                 setup = SETUPS[0] if is_snapshot else "Day " + end.origin.astype(str)
                 parts.append(end.rename(columns={"CatBoost": "forecast"}).assign(
                     year=year, setup=setup, model=TREE, seed=seed))
-    pd.concat(parts, ignore_index=True).to_parquet(CACHE / "fixed_tree.parquet", index=False)
+    if not horizon:
+        pd.concat(parts, ignore_index=True).to_parquet(CACHE / "fixed_tree.parquet", index=False)
 
 
 def endpoints():
@@ -135,9 +142,9 @@ def summarize():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["trees", "summarize"])
+    parser.add_argument("action", choices=["trees", "horizon-trees", "summarize"])
     args = parser.parse_args()
-    if args.action == "trees":
-        trees()
+    if args.action in ("trees", "horizon-trees"):
+        trees(horizon=args.action == "horizon-trees")
     else:
         summarize()

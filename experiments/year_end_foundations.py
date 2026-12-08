@@ -32,8 +32,8 @@ def main():
     parser.add_argument("--horizon-paths", action="store_true",
                         help="Save daily forecasts for every seed and configuration in Table 6.3.")
     args = parser.parse_args()
-    if args.horizon_paths and (args.figure_paths or args.replicate_2023):
-        parser.error("Horizon scoring uses the full 2024 comparison.")
+    if args.horizon_paths and args.figure_paths:
+        parser.error("Choose full horizon scoring or figure paths.")
     if args.replicate_2023 and (args.figure_paths or args.family == "chronos3"):
         parser.error("The 2023 comparison uses Chronos-2 and TimesFM endpoints.")
     if args.figure_paths:
@@ -130,6 +130,8 @@ def main():
                 continue
             if args.horizon_paths:
                 directory = ROOT / ".cache/horizon"
+                if args.replicate_2023:
+                    directory = directory / "2023"
                 directory.mkdir(parents=True, exist_ok=True)
                 for label, paths in [(name, daily), ("Chronos-3 Small, text", text_daily)]:
                     if paths:

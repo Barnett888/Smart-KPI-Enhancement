@@ -159,3 +159,15 @@ done
 [Two-year forecasts](docs/reference/year_replication/endpoints.parquet) · [Scores and nondominated methods](docs/reference/year_replication/scores.csv) · [Paired metric differences and 95% intervals](docs/reference/year_replication/paired_differences.csv)
 
 The [year-end results directory](docs/reference/year_end/) contains trial records, endpoint predictions and per-seed and seed-averaged scores. The [ablation results](docs/reference/pooling_ablation/) contain batch-level predictions and paired comparisons. The [evaluation protocol](docs/year-end.md) explains how the scripts construct the splits and score the forecasts.
+
+
+To reproduce the full-horizon component and year comparisons in thesis Section 6.4.3, first generate the 2024 daily paths as above, then run the following. The scorer verifies the day-120 predictions against the archived endpoint comparisons and uses the daily observations for scoring and paired batch intervals.
+
+```bash
+./run-local experiments/replicate_years.py horizon-trees
+for family in chronos2 timesfm; do
+  ".cache/envs/$family/bin/python" experiments/year_end_foundations.py "$family" --replicate-2023 --horizon-paths
+  ".cache/envs/$family/bin/python" experiments/year_end_foundations.py "$family" --replicate-2023 --horizon-paths --fixed-ages
+done
+./run-local experiments/horizon_replication.py
+```
